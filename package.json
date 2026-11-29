@@ -12,7 +12,7 @@
     "test": "tsx --test server/tests/*.test.ts",
     "db:setup": "tsx server/src/database/setup.ts",
     "db:rotate-demo-passwords": "tsx server/src/database/rotateDemoPasswords.ts",
-    "deploy:weather-proxy": "wrangler deploy --config cloudflare/wrangler.jsonc",
+    "deploy:weather-proxy": "wrangler deploy --config wrangler.jsonc",
     "start:api": "node dist-server/src/index.js"
   },
   "dependencies": {
