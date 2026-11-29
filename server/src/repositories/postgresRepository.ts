@@ -77,6 +77,8 @@ function mapNode(row: Row): Node {
     lastSeenAt: date(row.last_seen_at),
     batteryMv: numeric(row.battery_mv),
     lastSequence: numeric(row.last_sequence),
+    latitude: nullableNumeric(row.latitude),
+    longitude: nullableNumeric(row.longitude),
   };
 }
 
@@ -296,9 +298,13 @@ export class PostgresRepository implements NileGuardRepository {
       await client.query("BEGIN");
       await client.query("INSERT INTO nileguard.gateways (id) VALUES ($1) ON CONFLICT (id) DO NOTHING", [node.gatewayId]);
       await client.query(
-        `INSERT INTO nileguard.nodes (id, zone_id, gateway_id, last_seen_at, battery_mv, last_sequence)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [node.id, node.zoneId, node.gatewayId, node.lastSeenAt, node.batteryMv, node.lastSequence],
+        `INSERT INTO nileguard.nodes (
+           id, zone_id, gateway_id, last_seen_at, battery_mv, last_sequence, latitude, longitude
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [
+          node.id, node.zoneId, node.gatewayId, node.lastSeenAt, node.batteryMv,
+          node.lastSequence, node.latitude ?? null, node.longitude ?? null,
+        ],
       );
       await client.query("COMMIT");
     } catch (error) {
@@ -316,6 +322,8 @@ export class PostgresRepository implements NileGuardRepository {
       lastSeenAt: "last_seen_at",
       batteryMv: "battery_mv",
       lastSequence: "last_sequence",
+      latitude: "latitude",
+      longitude: "longitude",
     };
     const entries = Object.entries(changes).filter(([, value]) => value !== undefined);
     if (!entries.length) return this.getNode(id);

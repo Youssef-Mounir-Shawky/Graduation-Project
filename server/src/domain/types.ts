@@ -85,6 +85,8 @@ export interface Node {
   lastSeenAt: string | null;
   batteryMv: number;
   lastSequence: number;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export interface Reading {
