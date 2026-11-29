@@ -1,9 +1,10 @@
 {
-  "$schema": "../node_modules/wrangler/config-schema.json",
+  "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "graduation-project",
-  "main": "./weather-proxy.js",
+  "main": "./cloudflare/weather-proxy.js",
   "compatibility_date": "2026-10-31",
   "workers_dev": true,
+  "previews": {},
   "observability": {
     "enabled": true
   }
