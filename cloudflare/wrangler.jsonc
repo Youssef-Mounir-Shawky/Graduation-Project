@@ -4,6 +4,7 @@
   "main": "./weather-proxy.js",
   "compatibility_date": "2026-10-31",
   "workers_dev": true,
+  "previews": {},
   "observability": {
     "enabled": true
   }
