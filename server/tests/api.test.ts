@@ -264,11 +264,19 @@ describe("NileGuard repository-backed API", () => {
     const registration = await request(app)
       .post("/api/nodes/register")
       .set("Authorization", `Bearer ${gatewayToken}`)
-      .send({ zone_id: zoneId });
+      .send({ zone_id: zoneId, latitude: 30.2, longitude: 31.4 });
     assert.equal(registration.status, 201);
     assert.equal(registration.body.data.gateway_id, "gateway-demo");
     assert.ok(registration.body.data.node_token);
     assert.match(registration.body.data.node_id, /^node-/);
+    const registeredNodes = await request(app)
+      .get("/api/nodes")
+      .set("Authorization", `Bearer ${userToken}`);
+    const registeredNode = registeredNodes.body.data.find(
+      (node: { id: string }) => node.id === registration.body.data.node_id,
+    );
+    assert.equal(registeredNode.latitude, 30.2);
+    assert.equal(registeredNode.longitude, 31.4);
 
     const firstReading = await request(app)
       .post("/api/readings")

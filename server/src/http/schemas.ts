@@ -69,12 +69,24 @@ export const createNodeSchema = z.object({
   id: entityId.optional(),
   zone_id: entityId,
   gateway_id: entityId,
-}).strict();
+  latitude: z.number().finite().min(-90).max(90).optional(),
+  longitude: z.number().finite().min(-180).max(180).optional(),
+}).strict().refine(
+  (node) => (node.latitude === undefined) === (node.longitude === undefined),
+  { message: "Latitude and longitude must be provided together.", path: ["latitude"] },
+);
 
 export const patchNodeSchema = z.object({
   zone_id: entityId.optional(),
   gateway_id: entityId.optional(),
-}).strict().refine((changes) => Object.keys(changes).length > 0, "At least one node field must be supplied.");
+  latitude: z.number().finite().min(-90).max(90).optional(),
+  longitude: z.number().finite().min(-180).max(180).optional(),
+}).strict()
+  .refine((changes) => (changes.latitude === undefined) === (changes.longitude === undefined), {
+    message: "Latitude and longitude must be updated together.",
+    path: ["latitude"],
+  })
+  .refine((changes) => Object.keys(changes).length > 0, "At least one node field must be supplied.");
 
 export const createUserSchema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -118,4 +130,9 @@ export const userParamsSchema = z.object({ userId: entityId });
 export const registerNodeSchema = z.object({
   node_id: entityId.optional(),
   zone_id: entityId,
-}).strict();
+  latitude: z.coerce.number().finite().min(-90).max(90).optional(),
+  longitude: z.coerce.number().finite().min(-180).max(180).optional(),
+}).strict().refine(
+  (node) => (node.latitude === undefined) === (node.longitude === undefined),
+  { message: "Latitude and longitude must be provided together.", path: ["latitude"] },
+);

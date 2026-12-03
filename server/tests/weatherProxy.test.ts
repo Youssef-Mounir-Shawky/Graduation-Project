@@ -45,15 +45,27 @@ describe("Cloudflare Open-Meteo proxy", () => {
       assert.equal(upstreamCalls[0].pathname, "/v1/forecast");
       assert.equal(upstreamCalls[0].searchParams.get("latitude"), "30");
 
+<<<<<<< HEAD
       const historical = await weatherProxy.fetch(
         new Request("https://worker.example.workers.dev/historical?latitude=30&longitude=31", {
+=======
+      const archive = await weatherProxy.fetch(
+        new Request("https://worker.example.workers.dev/archive?start_date=2026-10-30&end_date=2026-11-28", {
+>>>>>>> 191f53ee82797b4e97544512f562166d09b28a9e
           headers: { Authorization: "Bearer test-secret" },
         }),
         env,
       );
+<<<<<<< HEAD
       assert.equal(historical.status, 429);
       assert.equal(upstreamCalls[1].origin, "https://archive-api.open-meteo.com");
       assert.equal(upstreamCalls[1].pathname, "/v1/archive");
+=======
+      assert.equal(archive.status, 429);
+      assert.equal(upstreamCalls[1].origin, "https://archive-api.open-meteo.com");
+      assert.equal(upstreamCalls[1].pathname, "/v1/archive");
+      assert.equal(upstreamCalls[1].searchParams.get("start_date"), "2026-10-30");
+>>>>>>> 191f53ee82797b4e97544512f562166d09b28a9e
     } finally {
       globalThis.fetch = originalFetch;
     }

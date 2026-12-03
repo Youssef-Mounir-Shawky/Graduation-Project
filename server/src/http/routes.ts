@@ -133,6 +133,8 @@ function presentNode(node: Node) {
     last_seen_at: node.lastSeenAt,
     battery_mv: node.batteryMv,
     last_sequence: node.lastSequence,
+    latitude: node.latitude ?? null,
+    longitude: node.longitude ?? null,
     online: isNodeOnline(node),
   };
 }
@@ -363,7 +365,16 @@ export function createApiRouter(
     if (zone.nodeId) throw new ApiError(409, "ZONE_ALREADY_HAS_NODE", "Each zone can be assigned one field node.");
     const nodeId = input.id ?? `node-${randomUUID()}`;
     if (await repository.getNode(nodeId)) throw new ApiError(409, "NODE_ID_IN_USE", `Node '${nodeId}' is already registered.`);
-    await repository.addNode({ id: nodeId, zoneId: zone.id, gatewayId: input.gateway_id, lastSeenAt: null, batteryMv: 0, lastSequence: 0 });
+    await repository.addNode({
+      id: nodeId,
+      zoneId: zone.id,
+      gatewayId: input.gateway_id,
+      lastSeenAt: null,
+      batteryMv: 0,
+      lastSequence: 0,
+      latitude: input.latitude,
+      longitude: input.longitude,
+    });
     const node = await repository.getNode(nodeId);
     if (!node) throw new ApiError(500, "NODE_CREATE_FAILED", "The registered node could not be loaded.");
     sendData(response, presentNode(node), 201);
@@ -385,6 +396,8 @@ export function createApiRouter(
     const updated = await repository.updateNode(nodeId, {
       ...(changes.zone_id !== undefined ? { zoneId: changes.zone_id } : {}),
       ...(changes.gateway_id !== undefined ? { gatewayId: changes.gateway_id } : {}),
+      ...(changes.latitude !== undefined ? { latitude: changes.latitude } : {}),
+      ...(changes.longitude !== undefined ? { longitude: changes.longitude } : {}),
     });
     if (!updated) throw new ApiError(404, "NODE_NOT_FOUND", `Node '${nodeId}' was not found.`);
     sendData(response, presentNode(updated));
@@ -609,13 +622,22 @@ export function createApiRouter(
 
   router.post("/nodes/register", authenticateGateway, async (request, response) => {
     const gatewayId = requireGateway(request);
-    const { node_id: requestedNodeId, zone_id } = registerNodeSchema.parse(request.body);
+    const { node_id: requestedNodeId, zone_id, latitude, longitude } = registerNodeSchema.parse(request.body);
     const zone = await repository.getZone(zone_id);
     if (!zone) throw new ApiError(404, "ZONE_NOT_FOUND", `Zone '${zone_id}' was not found.`);
     if (zone.nodeId) throw new ApiError(409, "ZONE_ALREADY_HAS_NODE", "This zone already has a registered node.");
     const node_id = requestedNodeId ?? `node-${randomUUID()}`;
     if (await repository.getNode(node_id)) throw new ApiError(409, "NODE_ID_IN_USE", `Node '${node_id}' is already registered.`);
-    await repository.addNode({ id: node_id, zoneId: zone_id, gatewayId, lastSeenAt: null, batteryMv: 0, lastSequence: 0 });
+    await repository.addNode({
+      id: node_id,
+      zoneId: zone_id,
+      gatewayId,
+      lastSeenAt: null,
+      batteryMv: 0,
+      lastSequence: 0,
+      latitude,
+      longitude,
+    });
     sendData(response, {
       node_id,
       zone_id,
