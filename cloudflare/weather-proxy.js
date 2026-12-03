@@ -1,6 +1,7 @@
 const upstreams = {
   "/forecast": "https://api.open-meteo.com/v1/forecast",
   "/geocoding": "https://geocoding-api.open-meteo.com/v1/search",
+  "/historical": "https://archive-api.open-meteo.com/v1/archive",
 };
 
 export default {

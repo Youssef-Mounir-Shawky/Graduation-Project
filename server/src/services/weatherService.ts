@@ -27,6 +27,7 @@ const weatherVariables = {
     "precipitation_sum",
     "precipitation_probability_max",
     "wind_speed_10m_max",
+    "et0_fao_evapotranspiration",
   ],
 } as const;
 
@@ -54,6 +55,12 @@ export interface WeatherLocation {
 export interface WeatherService {
   listLocations(): Promise<Array<WeatherLocation & { preset: boolean }>>;
   getWeather(locationId?: string, latitude?: number, longitude?: number): Promise<OpenMeteoWeather>;
+  getHistoricalDaily?(
+    latitude: number,
+    longitude: number,
+    startDate: string,
+    endDate: string,
+  ): Promise<{ timezone: string; days: Array<{ date: string; etoMm: number; precipitationMm: number }> }>;
 }
 
 export interface OpenMeteoWeather {
@@ -339,12 +346,58 @@ export class OpenMeteoWeatherService implements WeatherService {
     };
   }
 
-  private providerUrl(proxyRoute: "forecast" | "geocoding", directPath: string, parameters: URLSearchParams): string {
+  private providerUrl(proxyRoute: "forecast" | "geocoding" | "historical", directPath: string, parameters: URLSearchParams): string {
     if (this.proxy.url) {
       return `${this.proxy.url}/${proxyRoute}?${parameters.toString()}`;
     }
-    const host = proxyRoute === "forecast" ? "api.open-meteo.com" : "geocoding-api.open-meteo.com";
+    const host = proxyRoute === "forecast"
+      ? "api.open-meteo.com"
+      : proxyRoute === "historical"
+        ? "archive-api.open-meteo.com"
+        : "geocoding-api.open-meteo.com";
     return `https://${host}${directPath}?${parameters.toString()}`;
+  }
+
+  async getHistoricalDaily(
+    latitude: number,
+    longitude: number,
+    startDate: string,
+    endDate: string,
+  ): Promise<{ timezone: string; days: Array<{ date: string; etoMm: number; precipitationMm: number }> }> {
+    const parameters = new URLSearchParams({
+      latitude: String(latitude),
+      longitude: String(longitude),
+      start_date: startDate,
+      end_date: endDate,
+      daily: "et0_fao_evapotranspiration,precipitation_sum",
+      timezone: "auto",
+    });
+    const payload = await this.requestJson(
+      this.providerUrl("historical", "/v1/archive", parameters),
+      "Open-Meteo Historical Weather API",
+    );
+    if (!isRecord(payload) || !isRecord(payload.daily)) {
+      throw new WeatherServiceError(502, "WEATHER_PROVIDER_INVALID_RESPONSE", "Open-Meteo returned incomplete historical daily weather.");
+    }
+    const { time, et0_fao_evapotranspiration: eto, precipitation_sum: precipitation } = payload.daily;
+    if (!Array.isArray(time) || !Array.isArray(eto) || !Array.isArray(precipitation)
+      || time.length !== eto.length || time.length !== precipitation.length) {
+      throw new WeatherServiceError(502, "WEATHER_PROVIDER_INVALID_RESPONSE", "Open-Meteo returned mismatched historical weather series.");
+    }
+    const days = time.map((date, index) => {
+      const etoMm = eto[index];
+      const precipitationMm = precipitation[index];
+      if (typeof date !== "string"
+        || typeof etoMm !== "number" || !Number.isFinite(etoMm) || etoMm < 0
+        || typeof precipitationMm !== "number" || !Number.isFinite(precipitationMm) || precipitationMm < 0) {
+        throw new WeatherServiceError(502, "WEATHER_PROVIDER_INVALID_RESPONSE", "Open-Meteo returned invalid historical ETo or precipitation.");
+      }
+      return { date, etoMm, precipitationMm };
+    });
+    return {
+      timezone: typeof payload.timezone === "string" ? payload.timezone : "UTC",
+      days,
+    };
   }
 
   private async requestJson(url: string, provider: string): Promise<unknown> {

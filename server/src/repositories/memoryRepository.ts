@@ -5,6 +5,11 @@ import type {
   EnvironmentalParameter,
   EnvironmentalSource,
   Crop,
+  Fao56DecisionAudit,
+  Fao56SensorReading,
+  Fao56SensorReadingInput,
+  Fao56WaterBalance,
+  ConfirmedIrrigationEvent,
   NileGuardRepository,
   Node,
   Reading,
@@ -60,6 +65,9 @@ export class MemoryRepository implements NileGuardRepository {
   private readonly environmentalComparisons: EnvironmentalComparison[] = [];
   private nextEnvironmentalId = 1;
   private readonly valves = new Map<string, ValveControl>();
+  private readonly fao56Balances = new Map<string, Fao56WaterBalance>();
+  private readonly fao56Audits: Fao56DecisionAudit[] = [];
+  private readonly confirmedIrrigationEvents: ConfirmedIrrigationEvent[] = [];
 
   constructor() {
     const baseTime = Date.now();
@@ -305,6 +313,49 @@ export class MemoryRepository implements NileGuardRepository {
       .sort((left, right) => right.comparedAt.localeCompare(left.comparedAt) || Number(right.id) - Number(left.id))
       .slice(0, limit)
       .map((entry) => ({ ...entry }));
+  }
+
+  getFao56Configuration(_zoneId: string) {
+    return {
+      profile: null,
+      soil: null,
+      zone: null,
+    };
+  }
+
+  listFao56SensorReadings(_zoneId: string, _limit = 100): Fao56SensorReading[] {
+    return [];
+  }
+
+  recordFao56SensorReading(_reading: Fao56SensorReadingInput): boolean {
+    return false;
+  }
+
+  getFao56WaterBalance(zoneId: string): Fao56WaterBalance | undefined {
+    const balance = this.fao56Balances.get(zoneId);
+    return balance ? { ...balance } : undefined;
+  }
+
+  saveFao56WaterBalance(balance: Fao56WaterBalance): void {
+    this.fao56Balances.set(balance.zoneId, { ...balance });
+  }
+
+  recordFao56Decision(audit: Fao56DecisionAudit): void {
+    this.fao56Audits.push(structuredClone(audit));
+  }
+
+  recordConfirmedIrrigationEvent(event: ConfirmedIrrigationEvent): void {
+    this.confirmedIrrigationEvents.push(structuredClone(event));
+  }
+
+  listConfirmedIrrigationEvents(zoneId: string, from: string, to: string): ConfirmedIrrigationEvent[] {
+    const start = Date.parse(from);
+    const end = Date.parse(to);
+    return this.confirmedIrrigationEvents
+      .filter((event) => event.zoneId === zoneId
+        && Date.parse(event.startedAt) >= start
+        && Date.parse(event.startedAt) < end)
+      .map((event) => structuredClone(event));
   }
 
   getValve(zoneId: string): ValveControl | undefined {

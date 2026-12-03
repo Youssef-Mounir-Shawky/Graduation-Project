@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { compare, hashSync } from "bcryptjs";
 import { Router } from "express";
 import type { Request, Response } from "express";
-import type { Alert, NileGuardRepository, Node, Reading, User, Zone } from "../domain/types.js";
+import type { Alert, ConfirmedIrrigationEvent, NileGuardRepository, Node, Reading, User, Zone } from "../domain/types.js";
 import { config } from "../config.js";
 import { applyAutomaticRecommendation, evaluateRecommendations, type DecisionEngine } from "../services/decisionEngine.js";
 import { ApiError } from "./errors.js";
@@ -24,6 +24,9 @@ import {
   createNodeSchema,
   createUserSchema,
   createZoneSchema,
+  confirmedIrrigationEventSchema,
+  fao56SensorParamsSchema,
+  fao56SensorReadingSchema,
   loginSchema,
   nodeParamsSchema,
   overrideSchema,
@@ -496,6 +499,51 @@ export function createApiRouter(
       observations: await repository.listEnvironmentalObservations(zoneId, 100),
       comparisons: await repository.listEnvironmentalComparisons(zoneId, 100),
     });
+  });
+
+  router.post("/zones/:zoneId/fao56/sensors/:sensorId/readings", authenticateGateway, async (request, response) => {
+    const { zoneId, sensorId } = fao56SensorParamsSchema.parse(request.params);
+    const gatewayId = requireGateway(request);
+    const input = fao56SensorReadingSchema.parse(request.body);
+    const measuredAt = input.measured_at ?? new Date().toISOString();
+    if (Date.parse(measuredAt) > Date.now() + 5 * 60_000) {
+      throw new ApiError(400, "INVALID_MEASUREMENT_TIME", "Soil-moisture readings cannot be dated in the future.");
+    }
+    const snapshot = await getZoneOrThrow(repository, zoneId);
+    if (snapshot.node?.gatewayId !== gatewayId) {
+      throw new ApiError(403, "GATEWAY_ZONE_MISMATCH", "This gateway is not assigned to the zone.");
+    }
+    const stored = await repository.recordFao56SensorReading({
+      sensorId,
+      zoneId,
+      gatewayId,
+      rawValue: input.raw_value,
+      measuredAt,
+    });
+    if (!stored) throw new ApiError(404, "FAO56_SENSOR_NOT_FOUND", "The calibrated FAO-56 sensor is not configured for this zone and gateway.");
+    sendData(response, { sensor_id: sensorId, zone_id: zoneId, measured_at: measuredAt, stored: true }, 201);
+  });
+
+  router.post("/zones/:zoneId/fao56/irrigation-events", userAuth, async (request, response) => {
+    const zoneId = parseZoneParams(request);
+    const input = confirmedIrrigationEventSchema.parse(request.body);
+    if (Date.parse(input.started_at) > Date.now() + 5 * 60_000) {
+      throw new ApiError(400, "INVALID_IRRIGATION_TIME", "Confirmed irrigation events cannot start in the future.");
+    }
+    await getZoneOrThrow(repository, zoneId);
+    const event: ConfirmedIrrigationEvent = {
+      id: randomUUID(),
+      zoneId,
+      startedAt: input.started_at,
+      endedAt: input.ended_at ?? null,
+      grossDepthMm: input.gross_depth_mm,
+      netDepthMm: input.net_depth_mm,
+      volumeLitres: input.volume_litres ?? null,
+      confirmationSource: "operator",
+      confirmedBy: requireUser(request).id,
+    };
+    await repository.recordConfirmedIrrigationEvent(event);
+    sendData(response, event, 201);
   });
 
   router.get("/recommendations", userAuth, async (request, response) => {

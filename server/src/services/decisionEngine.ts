@@ -89,6 +89,7 @@ export class ThresholdDecisionEngine implements DecisionEngine {
         reason: `${holdReason} Automatic irrigation is held; weather variables cannot replace soil moisture or independently trigger watering.${contextReason}`,
         evaluatedAt,
         model: "soil-moisture-v2",
+        executionAllowed: false,
         inputs,
       };
     }
@@ -113,6 +114,7 @@ export class ThresholdDecisionEngine implements DecisionEngine {
       reason: `${priorityReason}${contextReason} Environmental variables contextualize atmospheric demand but cannot override the configured soil-moisture safety trigger.`,
       evaluatedAt,
       model: "soil-moisture-v2",
+      executionAllowed: false,
       inputs,
     };
   }
@@ -134,7 +136,9 @@ export async function evaluateRecommendations(
 }
 
 export async function applyAutomaticRecommendation(repository: NileGuardRepository, recommendation: Recommendation): Promise<void> {
-  if (recommendation.mode === "automatic" && recommendation.recommendedValveState !== null) {
+  if (recommendation.executionAllowed
+    && recommendation.mode === "automatic"
+    && recommendation.recommendedValveState !== null) {
     await repository.setAutomaticValve(recommendation.zoneId, recommendation.recommendedValveState);
   }
 }

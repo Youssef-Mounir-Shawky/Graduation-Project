@@ -58,6 +58,31 @@ function response(body: unknown, status = 200, headers?: HeadersInit): Response 
 }
 
 describe("Open-Meteo weather service", () => {
+  it("retrieves daily historical FAO ETo and precipitation from the archive endpoint", async () => {
+    let requestUrl: URL | undefined;
+    const service = new OpenMeteoWeatherService(async (input) => {
+      requestUrl = new URL(String(input));
+      return response({
+        timezone: "Africa/Cairo",
+        daily: {
+          time: ["2026-10-27", "2026-10-28"],
+          et0_fao_evapotranspiration: [4.1, 4.5],
+          precipitation_sum: [0, 2.3],
+        },
+      });
+    });
+
+    const history = await service.getHistoricalDaily(30.05, 31.24, "2026-10-27", "2026-10-28");
+    assert.equal(requestUrl?.hostname, "archive-api.open-meteo.com");
+    assert.equal(requestUrl?.pathname, "/v1/archive");
+    assert.equal(requestUrl?.searchParams.get("daily"), "et0_fao_evapotranspiration,precipitation_sum");
+    assert.equal(history.timezone, "Africa/Cairo");
+    assert.deepEqual(history.days, [
+      { date: "2026-10-27", etoMm: 4.1, precipitationMm: 0 },
+      { date: "2026-10-28", etoMm: 4.5, precipitationMm: 2.3 },
+    ]);
+  });
+
   it("geocodes all Cairo presets and caches forecasts separately by location", async () => {
     const calls: string[] = [];
     const service = new OpenMeteoWeatherService(async (input) => {

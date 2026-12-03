@@ -6,6 +6,11 @@ import type {
   EnvironmentalParameter,
   EnvironmentalSource,
   Crop,
+  Fao56DecisionAudit,
+  Fao56SensorReading,
+  Fao56SensorReadingInput,
+  Fao56WaterBalance,
+  ConfirmedIrrigationEvent,
   NileGuardRepository,
   Node,
   Reading,
@@ -472,6 +477,196 @@ export class PostgresRepository implements NileGuardRepository {
       [zoneId, limit],
     );
     return result.rows.map(mapEnvironmentalComparison);
+  }
+
+  async getFao56Configuration(zoneId: string) {
+    const result = await this.database.query(
+      `SELECT
+         profile.id AS profile_id,
+         profile.kc_initial, profile.kc_mid, profile.kc_end,
+         profile.initial_days, profile.development_days, profile.mid_days, profile.late_days,
+         profile.depletion_fraction_at_eto5, profile.provisional,
+         config.crop_profile_id, config.latitude, config.longitude, config.root_depth_m,
+         config.target_depletion_mm, config.irrigation_efficiency, config.area_m2,
+         config.measured_flow_lpm, config.maximum_depth_mm, config.maximum_volume_litres,
+         config.maximum_runtime_minutes, config.runoff_fraction, config.runoff_evidence,
+         config.capillary_rise_mm_per_day, config.capillary_rise_evidence,
+         config.sensor_minimum_count, config.sensor_maximum_age_minutes,
+         config.sensor_correction_weight, config.forecast_minimum_probability_percent,
+         config.forecast_minimum_effective_rain_mm, config.forecast_maximum_days_ahead,
+         config.irrigation_history_verified
+       FROM nileguard.zones z
+       LEFT JOIN nileguard.fao56_zone_configuration config ON config.zone_id = z.id
+       LEFT JOIN nileguard.fao56_crop_profiles profile
+         ON profile.id = config.crop_profile_id AND profile.crop_id = z.crop_id
+       WHERE z.id = $1`,
+      [zoneId],
+    );
+    if (!result.rows[0]) return { profile: null, soil: null, zone: null };
+    const row = result.rows[0] as Row;
+    const soilResult = await this.database.query(
+      `SELECT field_capacity, wilting_point, source
+       FROM nileguard.fao56_soil_hydraulics
+       WHERE soil_type_id = (SELECT soil_type_id FROM nileguard.zones WHERE id = $1)`,
+      [zoneId],
+    );
+    const hasProfile = row.profile_id !== null;
+    return {
+      profile: hasProfile ? {
+        id: String(row.profile_id),
+        kcInitial: numeric(row.kc_initial),
+        kcMid: numeric(row.kc_mid),
+        kcEnd: numeric(row.kc_end),
+        initialDays: numeric(row.initial_days),
+        developmentDays: numeric(row.development_days),
+        midDays: numeric(row.mid_days),
+        lateDays: numeric(row.late_days),
+        depletionFractionAtEto5: numeric(row.depletion_fraction_at_eto5),
+        provisional: Boolean(row.provisional),
+      } : null,
+      soil: soilResult.rows[0] ? {
+        fieldCapacity: nullableNumeric(soilResult.rows[0].field_capacity),
+        wiltingPoint: nullableNumeric(soilResult.rows[0].wilting_point),
+        source: String(soilResult.rows[0].source),
+      } : null,
+      zone: {
+        cropProfileId: row.crop_profile_id === null ? null : String(row.crop_profile_id),
+        latitude: nullableNumeric(row.latitude),
+        longitude: nullableNumeric(row.longitude),
+        rootDepthM: nullableNumeric(row.root_depth_m),
+        targetDepletionMm: nullableNumeric(row.target_depletion_mm),
+        irrigationEfficiency: nullableNumeric(row.irrigation_efficiency),
+        areaM2: nullableNumeric(row.area_m2),
+        measuredFlowLpm: nullableNumeric(row.measured_flow_lpm),
+        maximumDepthMm: nullableNumeric(row.maximum_depth_mm),
+        maximumVolumeLitres: nullableNumeric(row.maximum_volume_litres),
+        maximumRuntimeMinutes: nullableNumeric(row.maximum_runtime_minutes),
+        runoffFraction: nullableNumeric(row.runoff_fraction),
+        runoffEvidence: row.runoff_evidence === null ? null : String(row.runoff_evidence),
+        capillaryRiseMmPerDay: nullableNumeric(row.capillary_rise_mm_per_day),
+        capillaryRiseEvidence: row.capillary_rise_evidence === null ? null : String(row.capillary_rise_evidence),
+        sensorMinimumCount: nullableNumeric(row.sensor_minimum_count),
+        sensorMaximumAgeMinutes: nullableNumeric(row.sensor_maximum_age_minutes),
+        sensorCorrectionWeight: nullableNumeric(row.sensor_correction_weight),
+        forecastMinimumProbabilityPercent: nullableNumeric(row.forecast_minimum_probability_percent),
+        forecastMinimumEffectiveRainMm: nullableNumeric(row.forecast_minimum_effective_rain_mm),
+        forecastMaximumDaysAhead: nullableNumeric(row.forecast_maximum_days_ahead),
+        irrigationHistoryVerified: Boolean(row.irrigation_history_verified),
+      },
+    };
+  }
+
+  async listFao56SensorReadings(zoneId: string, limit = 100): Promise<Fao56SensorReading[]> {
+    const result = await this.database.query(
+      `SELECT DISTINCT ON (sensor.id)
+         sensor.id AS sensor_id, sensor.installation_depth_m, sensor.spatial_weight,
+         sensor.calibration_slope, sensor.calibration_intercept, sensor.calibrated_at,
+         sensor.representative, reading.raw_value, reading.measured_at, reading.is_valid
+       FROM nileguard.fao56_soil_moisture_sensors sensor
+       JOIN nileguard.fao56_sensor_readings reading ON reading.sensor_id = sensor.id
+       WHERE sensor.zone_id = $1
+       ORDER BY sensor.id, reading.measured_at DESC, reading.id DESC
+       LIMIT $2`,
+      [zoneId, limit],
+    );
+    return result.rows.map((row: Row) => ({
+      sensorId: String(row.sensor_id),
+      rawValue: numeric(row.raw_value),
+      installationDepthM: numeric(row.installation_depth_m),
+      spatialWeight: numeric(row.spatial_weight),
+      calibrationSlope: nullableNumeric(row.calibration_slope),
+      calibrationIntercept: nullableNumeric(row.calibration_intercept),
+      calibrated: row.calibrated_at !== null,
+      representative: Boolean(row.representative),
+      measuredAt: date(row.measured_at) ?? new Date(0).toISOString(),
+      isValid: Boolean(row.is_valid),
+    }));
+  }
+
+  async recordFao56SensorReading(reading: Fao56SensorReadingInput): Promise<boolean> {
+    const result = await this.database.query(
+      `INSERT INTO nileguard.fao56_sensor_readings (sensor_id, raw_value, measured_at)
+       SELECT sensor.id, $4, $5
+       FROM nileguard.fao56_soil_moisture_sensors sensor
+       JOIN nileguard.nodes node ON node.zone_id = sensor.zone_id
+       WHERE sensor.id = $1 AND sensor.zone_id = $2 AND node.gateway_id = $3
+       RETURNING id`,
+      [reading.sensorId, reading.zoneId, reading.gatewayId, reading.rawValue, reading.measuredAt],
+    );
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  async getFao56WaterBalance(zoneId: string): Promise<Fao56WaterBalance | undefined> {
+    const result = await this.database.query(
+      "SELECT * FROM nileguard.fao56_zone_water_balance WHERE zone_id = $1",
+      [zoneId],
+    );
+    const row = result.rows[0] as Row | undefined;
+    return row ? {
+      zoneId: String(row.zone_id),
+      depletionMm: numeric(row.depletion_mm),
+      balanceDate: date(row.balance_date)?.slice(0, 10) ?? "",
+      initializedFromSensor: Boolean(row.initialized_from_sensor),
+    } : undefined;
+  }
+
+  async saveFao56WaterBalance(balance: Fao56WaterBalance): Promise<void> {
+    await this.database.query(
+      `INSERT INTO nileguard.fao56_zone_water_balance
+         (zone_id, depletion_mm, balance_date, initialized_from_sensor)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (zone_id) DO UPDATE SET
+         depletion_mm = EXCLUDED.depletion_mm,
+         balance_date = EXCLUDED.balance_date,
+         initialized_from_sensor = EXCLUDED.initialized_from_sensor,
+         updated_at = now()`,
+      [balance.zoneId, balance.depletionMm, balance.balanceDate, balance.initializedFromSensor],
+    );
+  }
+
+  async recordFao56Decision(audit: Fao56DecisionAudit): Promise<void> {
+    await this.database.query(
+      `INSERT INTO nileguard.fao56_decision_runs (zone_id, evaluated_at, action, reason, inputs_and_results)
+       VALUES ($1, $2, $3, $4, $5::jsonb)`,
+      [audit.zoneId, audit.evaluatedAt, audit.action, audit.reason, JSON.stringify(audit.inputsAndResults)],
+    );
+  }
+
+  async recordConfirmedIrrigationEvent(event: ConfirmedIrrigationEvent): Promise<void> {
+    await this.database.query(
+      `INSERT INTO nileguard.confirmed_irrigation_events (
+         id, zone_id, started_at, ended_at, gross_depth_mm, net_depth_mm,
+         volume_litres, confirmation_source, confirmed_by
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [event.id, event.zoneId, event.startedAt, event.endedAt, event.grossDepthMm,
+        event.netDepthMm, event.volumeLitres, event.confirmationSource, event.confirmedBy],
+    );
+  }
+
+  async listConfirmedIrrigationEvents(
+    zoneId: string,
+    from: string,
+    to: string,
+  ): Promise<ConfirmedIrrigationEvent[]> {
+    const result = await this.database.query(
+      `SELECT id, zone_id, started_at, ended_at, gross_depth_mm, net_depth_mm,
+              volume_litres, confirmation_source, confirmed_by
+       FROM nileguard.confirmed_irrigation_events
+       WHERE zone_id = $1 AND started_at >= $2 AND started_at < $3
+       ORDER BY started_at`,
+      [zoneId, from, to],
+    );
+    return result.rows.map((row: Row) => ({
+      id: String(row.id),
+      zoneId: String(row.zone_id),
+      startedAt: date(row.started_at) ?? new Date(0).toISOString(),
+      endedAt: date(row.ended_at),
+      grossDepthMm: numeric(row.gross_depth_mm),
+      netDepthMm: numeric(row.net_depth_mm),
+      volumeLitres: nullableNumeric(row.volume_litres),
+      confirmationSource: String(row.confirmation_source) as ConfirmedIrrigationEvent["confirmationSource"],
+      confirmedBy: row.confirmed_by === null ? null : String(row.confirmed_by),
+    }));
   }
 
   async getValve(zoneId: string): Promise<ValveControl | undefined> {

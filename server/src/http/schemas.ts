@@ -20,6 +20,25 @@ export const readingSchema = z.object({
   timestamp: z.iso.datetime().optional(),
 }).strict();
 
+export const fao56SensorReadingSchema = z.object({
+  raw_value: z.number().finite(),
+  measured_at: z.iso.datetime().optional(),
+}).strict();
+
+export const confirmedIrrigationEventSchema = z.object({
+  started_at: z.iso.datetime(),
+  ended_at: z.iso.datetime().nullable().optional(),
+  gross_depth_mm: z.number().finite().min(0),
+  net_depth_mm: z.number().finite().min(0),
+  volume_litres: z.number().finite().min(0).nullable().optional(),
+}).strict().refine((event) => event.net_depth_mm <= event.gross_depth_mm, {
+  message: "Net irrigation depth must not exceed gross irrigation depth.",
+  path: ["net_depth_mm"],
+}).refine((event) => !event.ended_at || Date.parse(event.ended_at) >= Date.parse(event.started_at), {
+  message: "Irrigation end time must be after its start time.",
+  path: ["ended_at"],
+});
+
 export const overrideSchema = z.object({
   valve_state: z.enum(["on", "off"]),
 }).strict();
@@ -92,6 +111,7 @@ export const weatherQuerySchema = z.object({
 );
 
 export const zoneParamsSchema = z.object({ zoneId: entityId });
+export const fao56SensorParamsSchema = z.object({ zoneId: entityId, sensorId: entityId });
 export const nodeParamsSchema = z.object({ nodeId: entityId });
 export const userParamsSchema = z.object({ userId: entityId });
 

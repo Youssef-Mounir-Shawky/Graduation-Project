@@ -55,7 +55,7 @@ describe("NileGuard repository-backed API", () => {
     assert.equal("passwordHash" in profile.body.data, false);
   });
 
-  it("returns sample zones, readings, and explainable interim recommendations", async () => {
+  it("returns sample zones and holds FAO-56 decisions until site configuration is complete", async () => {
     const zones = await request(app).get("/api/zones").set("Authorization", `Bearer ${userToken}`);
     assert.equal(zones.status, 200);
     assert.equal(zones.body.data.length, 4);
@@ -95,9 +95,11 @@ describe("NileGuard repository-backed API", () => {
       .get("/api/zones/zone-tomato-loam/recommendation")
       .set("Authorization", `Bearer ${userToken}`);
     assert.equal(recommendation.status, 200);
-    assert.equal(recommendation.body.data.action, "do_not_irrigate");
-    assert.match(recommendation.body.data.reason, /35% trigger/);
-    assert.equal(recommendation.body.data.status, "READY");
+    assert.equal(recommendation.body.data.action, "hold");
+    assert.equal(recommendation.body.data.model, "fao56-v1");
+    assert.equal(recommendation.body.data.status, "INSUFFICIENT_DATA");
+    assert.equal(recommendation.body.data.executionAllowed, false);
+    assert.equal(recommendation.body.data.fao56.readiness, "configuration_required");
   });
 
   it("keeps manual valve state authoritative through new readings and reevaluation", async () => {
@@ -123,9 +125,9 @@ describe("NileGuard repository-backed API", () => {
         gateway_id: "gateway-demo",
       });
     assert.equal(ingestion.status, 201);
-    assert.equal(ingestion.body.data.recommendation.action, "irrigate");
+    assert.equal(ingestion.body.data.recommendation.action, "hold");
     assert.equal(ingestion.body.data.recommendation.effectiveValveState, "off");
-    assert.match(ingestion.body.data.recommendation.reason, /manual control takes priority/);
+    assert.equal(ingestion.body.data.recommendation.executionAllowed, false);
 
     const repeat = await request(app)
       .post("/api/readings")
@@ -149,7 +151,7 @@ describe("NileGuard repository-backed API", () => {
       .set("Authorization", `Bearer ${userToken}`);
     assert.equal(released.status, 200);
     assert.equal(released.body.data.mode, "automatic");
-    assert.equal(released.body.data.valve_state, "on");
+    assert.equal(released.body.data.valve_state, "off");
   });
 
   it("retains invalid sensor observations for audit and rejects user tokens on gateway ingestion", async () => {
@@ -284,14 +286,15 @@ describe("NileGuard repository-backed API", () => {
         gateway_id: "gateway-demo",
       });
     assert.equal(firstReading.status, 201);
-    assert.equal(firstReading.body.data.recommendation.action, "irrigate");
+    assert.equal(firstReading.body.data.recommendation.action, "hold");
+    assert.equal(firstReading.body.data.recommendation.executionAllowed, false);
 
     const zone = await request(app)
       .get(`/api/zones/${zoneId}`)
       .set("Authorization", `Bearer ${userToken}`);
     assert.equal(zone.status, 200);
     assert.equal(zone.body.data.node.id, registration.body.data.node_id);
-    assert.equal(zone.body.data.valve.state, "on");
+    assert.equal(zone.body.data.valve.state, "off");
   });
 
   it("enforces admin-only user management and prevents invalid crop stages", async () => {
@@ -451,5 +454,38 @@ describe("NileGuard repository-backed API", () => {
     assert.equal(recommendation.body.data.action, "hold");
     assert.match(recommendation.body.data.reason, /stale/i);
     assert.equal(repository.getValve("zone-tomato-loam")?.state, "off");
+  });
+
+  it("records operator-confirmed irrigation events and rejects inconsistent depths", async () => {
+    const repository = new MemoryRepository();
+    const eventApp = await createApp(repository);
+    const login = await request(eventApp)
+      .post("/api/auth/login")
+      .send({ email: "farmer@nileguard.local", password: "NileGuard2026!" });
+    const eventInput = {
+      started_at: new Date(Date.now() - 60_000).toISOString(),
+      gross_depth_mm: 12,
+      net_depth_mm: 8,
+      volume_litres: 1200,
+    };
+    const recorded = await request(eventApp)
+      .post("/api/zones/zone-tomato-loam/fao56/irrigation-events")
+      .set("Authorization", `Bearer ${login.body.data.token}`)
+      .send(eventInput);
+    assert.equal(recorded.status, 201);
+    assert.equal(recorded.body.data.confirmationSource, "operator");
+    const events = await repository.listConfirmedIrrigationEvents(
+      "zone-tomato-loam",
+      new Date(Date.now() - 120_000).toISOString(),
+      new Date().toISOString(),
+    );
+    assert.equal(events.length, 1);
+    assert.equal(events[0].netDepthMm, 8);
+
+    const invalid = await request(eventApp)
+      .post("/api/zones/zone-tomato-loam/fao56/irrigation-events")
+      .set("Authorization", `Bearer ${login.body.data.token}`)
+      .send({ ...eventInput, net_depth_mm: 13 });
+    assert.equal(invalid.status, 400);
   });
 });
