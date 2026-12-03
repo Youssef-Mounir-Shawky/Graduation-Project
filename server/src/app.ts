@@ -5,6 +5,7 @@ import type { User } from "./domain/types.js";
 import { errorHandler, notFoundHandler } from "./http/errors.js";
 import { hashPassword } from "./http/auth.js";
 import { createApiRouter } from "./http/routes.js";
+import { createGatewayRouter } from "./http/gatewayRoutes.js";
 import { MemoryRepository } from "./repositories/memoryRepository.js";
 import type { NileGuardRepository } from "./domain/types.js";
 import { ThresholdDecisionEngine } from "./services/decisionEngine.js";
@@ -42,6 +43,7 @@ export async function createApp(
   app.disable("x-powered-by");
   app.use(helmet());
   app.use(express.json({ limit: "64kb" }));
+  app.use("/api", createGatewayRouter(repository, decisionEngine));
   app.use("/api", createApiRouter(repository, decisionEngine, weatherService));
   app.use(notFoundHandler);
   app.use(errorHandler);

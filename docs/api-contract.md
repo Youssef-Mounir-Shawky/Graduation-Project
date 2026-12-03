@@ -63,6 +63,8 @@ Recommendation `inputs` returns each environmental value together with its sourc
 
 ## Gateway and future hardware integration
 
+> **The physical Raspberry Pi gateway uses the simpler API-key endpoints in [gateway-contract.md](./gateway-contract.md)** (`POST /api/gateway/readings`, `GET /api/gateway/valves`). The token-based flow below stays for the dashboard's mock hardware.
+
 The API keeps hardware-specific transport out of dashboard routes:
 
 1. An administrator requests `POST /api/gateways/:gatewayId/token`; the response token authenticates the gateway.

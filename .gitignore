@@ -3,3 +3,8 @@ dist/
 dist-server/
 .vite/
 .env
+
+# gateway: real API key lives only on the Pi
+gateway/cloud_config.json
+gateway/gwtest/
+__pycache__/

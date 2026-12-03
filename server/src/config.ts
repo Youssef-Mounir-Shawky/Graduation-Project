@@ -21,6 +21,7 @@ export const config = {
   jwtSecret: readSecret("JWT_SECRET", "local-only-change-this-user-secret"),
   gatewayJwtSecret: readSecret("GATEWAY_JWT_SECRET", "local-only-change-this-gateway-secret"),
   nodeJwtSecret: readSecret("NODE_JWT_SECRET", "local-only-change-this-node-secret"),
+  gatewayApiKey: readSecret("GATEWAY_API_KEY", "local-only-change-this-gateway-key"),
   demoAdminEmail: process.env.DEMO_ADMIN_EMAIL ?? "farmer@nileguard.local",
   demoAdminPassword: process.env.DEMO_ADMIN_PASSWORD ?? "NileGuard2026!",
   weatherDefaultLocation: process.env.WEATHER_DEFAULT_LOCATION ?? "nasr-city",

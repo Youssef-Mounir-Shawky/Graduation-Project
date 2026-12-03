@@ -1,0 +1,4 @@
+{
+  "cloud_url": "https://YOUR-API.onrender.com",
+  "api_key": "SAME VALUE AS GATEWAY_API_KEY ON THE SERVER"
+}
