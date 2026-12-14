@@ -1,0 +1,276 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[margin=2cm]{geometry}
+\usepackage{times}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{xcolor}
+
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue,citecolor=blue}
+
+\titleformat{\section}{\normalfont\Large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries}{\thesubsection}{1em}{}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+
+\setlength{\tabcolsep}{4pt}
+
+\title{\textbf{NileGuard} \\[4pt]
+\large Hardware Shopping List --- Module 1 (Milestones 1--2) and Module 2 (Milestone 1) \\[4pt]
+\normalsize Prices in Egyptian Pounds (EGP), surveyed October 2026, Egyptian
+online retailers --- physical electronics-market prices may run lower}
+\author{Team of Four \\ Faculty of Engineering, Ain Shams University \\
+Computer Engineering and Artificial Intelligence}
+\date{Cairo, October 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+Hardware needed to reach \textbf{NODE-M1} (bench powered up) and
+\textbf{NODE-M2} (core behavior proven) in Module 1, and \textbf{GW-M1}
+(testable without real hardware) in Module 2, per
+\texttt{NileGuard\_Build\_Plan.tex}. Connectivity is \textbf{LoRa, 433MHz
+band} --- the ISM band that is both legal in Egypt and what local retailers
+actually stock. Every radio module bought, on the node side and the gateway
+side, must be this same band; mixing bands means the two ends simply cannot
+hear each other.
+\end{abstract}
+
+% ============================================================
+\section{Module 1 --- Field Node (NODE-M1, NODE-M2)}
+% ============================================================
+
+\begin{longtable}{L{3.6cm} L{1.8cm} L{9.6cm}}
+\caption{Field node components, one node} \\
+\toprule
+\textbf{Component} & \textbf{EGP} & \textbf{Why this part, and what it connects to} \\
+\midrule
+\endfirsthead
+\multicolumn{3}{l}{\textit{(continued)}} \\
+\toprule
+\textbf{Component} & \textbf{EGP} & \textbf{Why this part, and what it connects to} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+ESP32-WROOM-32 DevKit V1 (38-pin) & 280--430 &
+Dual-core, low enough deep-sleep current draw to matter for battery life, and
+enough GPIO/ADC/SPI to run the soil sensor, DHT22, relay, and LoRa module at
+once. Mainstream Arduino tooling a team without embedded specialists can
+actually use. Serves \textbf{C7} (power-aware firmware); N2 (bench
+power-up) is literally proving this board boots. \\
+\addlinespace
+SX1278 ``Ra-02'' LoRa module, \textbf{433MHz} & 400--500 &
+Raw point-to-point LoRa, not a full LoRaWAN stack --- correct because C1 is
+nodes talking to \emph{our own} gateway over a custom packet contract, not
+joining a public LoRaWAN network (which would add join-procedure overhead
+N8/G7 don't need). 433MHz is the ISM band that's both legal here and what
+Egyptian retailers stock. This is the one part that must be band-identical
+with the gateway's module. Serves \textbf{C1}, enables \textbf{C6}, \textbf{C10}.
+Exercised in N4 / received by G3. \\
+\addlinespace
+Capacitive Soil Moisture Sensor V1.2 & 60--150 &
+Capacitive doesn't corrode in wet soil over weeks of field exposure the way a
+resistive probe does --- corrosion would quietly drift N3's calibration over
+the deployment period. Feeds \textbf{C2}'s primary input. Calibrated in N3. \\
+\addlinespace
+DHT22 (AM2302) & 180--300 &
+Better accuracy/resolution than the cheaper DHT11 --- matters because
+Secondary feature \textbf{S1} (disease-risk alerting, GP2) explicitly reuses
+this exact sensor's readings for detecting ``sustained'' conditions, with no
+new hardware. Buying DHT22 now makes S1 free later. Feeds \textbf{C2} now. \\
+\addlinespace
+5V relay module (SRD-05VDC-SL-C) & 25--70 &
+Clean electrical isolation between the ESP32's 3.3V logic and the valve's
+12V circuit, with no PWM/gate-resistor tuning --- the right tradeoff for a
+team without a dedicated power-electronics member, versus a MOSFET that's
+more efficient but adds failure modes not worth the risk yet. Drives
+\textbf{C4}. Exercised in N5. \\
+\addlinespace
+12V DC solenoid valve, \textthreequarters{}" (19mm), normally closed
+(Future Electronics Egypt) & 220 &
+Verified listing: DC12V, 500mA max (physical unit's own label says 1A ---
+take 1A as the conservative real draw), NC, POM body with stainless filter
+screen, rated 0.02--0.8MPa / up to 120\textdegree{}C. Even at 1A this sits
+comfortably inside the relay's 10A rating, the 3S BMS's 8--10A rating, and
+the 1N4007 diode's headroom --- no other part needs upsizing for this valve.
+\textbf{Pressure-operated type} (physical label reads ``有压力常闭型'',
+pressure-assisted normally-closed): needs roughly its rated 0.02MPa minimum
+line pressure to actuate reliably --- about 2m of gravity-feed head height,
+or any pressurized tap/pump line. A low-head gravity bucket (under $\sim$1m)
+risks the valve not opening/sealing even though the relay clicks correctly
+--- see N5/N9 note in the wiring research doc before bench testing. A true
+latching (bistable, pulse-only) valve would cut power draw further but is
+only sold here through import resellers at EGP 1,700+ --- not viable to buy
+right now, so the standard continuous-hold valve stays, powered by its own
+dedicated pack below rather than the logic cell. \emph{Before ordering:
+confirm the \textthreequarters{}" port's thread standard (NPT/BSP/proprietary
+barb) with the seller, or buy their matching fitting --- the listing doesn't
+state it.} This is \textbf{C4}'s physical actuator; its confirmed state is
+what N5 reports back and what AP3's dashboard later displays. \\
+\addlinespace
+2$\times$ 18650 Li-ion cells (logic pack, \textbf{2S}, $\sim$7.4V) & 120--240 &
+A standard \emph{swappable} cell format --- this literally is \textbf{C7}'s
+``field-replaceable batteries'' requirement as written. Two cells in series
+instead of one, because a single cell's 3.0--4.2V discharge range spends most
+of its life below the DevKit's onboard regulator's $\sim$4.5V minimum input
+--- 7.4V (down to $\sim$6.0V as the cells drain) stays safely above that
+floor across the whole discharge curve. Powers the ESP32/sensors/radio only.
+Used in N6 (real current-draw measurement), N7 (safe battery-pull test), N11
+(real field battery life). \\
+\addlinespace
+2-cell 18650 battery holder & 25--45 (est.) &
+Wires the two logic-pack cells in series. Pairs with the row above. \\
+\addlinespace
+2S BMS protection board (3--5A, common stocked rating) & 40--90 (est.) &
+Over/under-voltage and over-current protection for the 2-cell logic pack ---
+same role the 3S board below plays for the valve pack, sized down since
+logic+radio draw is far lower than the valve's. 3--5A is comfortably above
+the pack's real combined draw ($\sim$250--300mA worst case: ESP32 active +
+SX1278 TX burst + relay coil) and is the size actually stocked by local
+retailers, vs.\ an oddly-specific 2--3A board that's harder to source.
+\emph{Note: this is protection, not a charger; like the valve pack, this
+pack needs its own 2S/8.4V charger before field deployment --- for
+NODE-M1/M2 bench work the two cells can be charged individually first.} \\
+\addlinespace
+5V buck converter module (e.g.\ MP1584 mini buck) & 25--50 (est.) &
+Steps the 2S pack's 7.4--8.4V down to a clean 5V before it reaches the
+DevKit's VIN pin. Without this, the onboard LDO has to dissipate the full
+7.4V$\to$3.3V difference as heat with no heatsink or airflow --- fine at
+idle, but the SX1278's $\sim$120mA transmit-burst current, stacked on the
+ESP32's own active draw, pushes total 3.3V-rail current into the range
+where this class of onboard regulator is reported to overheat and
+brownout-reset --- right when \textbf{C1}'s radio TX actually needs to work.
+Cheap insurance for the one operation the node can't afford to glitch
+during. \\
+\addlinespace
+3$\times$ 18650 Li-ion cells (valve pack) & 180--360 &
+A \emph{second, separate} power domain dedicated to the valve. The valve
+draws current continuously the whole time it's open (unlike the ESP32's
+bursty sleep/wake draw) --- sharing one small cell between both would mean
+every valve-open event risks browning out the sensor/radio logic. Three
+cells in series give $\sim$11.1V (12.6V full), which a 12V-rated solenoid
+tolerates directly, no boost converter needed. \\
+\addlinespace
+3-cell 18650 battery holder & 30--50 &
+Wires the three valve-pack cells in series. Pairs with the row above. \\
+\addlinespace
+3S 12V BMS protection board (8--10A) & 60--165 &
+Over/under-voltage and over-current protection for the 3-cell valve pack ---
+same role TP4056 plays for the single logic cell, sized for three cells in
+series instead of one. \emph{Note: this is protection, not a charger; the
+pack needs its own 3S/12.6V charger before field deployment (N11) --- for
+NODE-M1/M2 bench work the three cells can be charged individually first.} \\
+\addlinespace
+1N4007 flyback diode & 5--10 &
+Soldered across the valve's two coil terminals, cathode (banded end) toward
+the valve's \texttt{+} wire. The valve is an inductive load --- without this
+diode, the voltage spike generated when the relay cuts power will weld the
+relay's contacts shut within a few hundred cycles. Cheap insurance, not
+optional. \\
+\addlinespace
+Breadboard (830-point) & 40--60 &
+Pure bench-prototyping scaffold for N2 (``wire one of everything, prove
+nothing's dead on arrival''). Gets replaced by a more permanent build once
+the team reaches NODE-M4 (every physical node to spec). \\
+\addlinespace
+Jumper wire pack (male-male / male-female) & 40--90 &
+Same role as the breadboard --- N2 bench wiring only. \\
+\midrule
+\textbf{Subtotal, one node} & \textbf{1,700--2,925} & \\
+\end{longtable}
+
+% ============================================================
+\section{Module 2 --- Gateway (GW-M1)}
+% ============================================================
+
+\begin{longtable}{L{3.6cm} L{1.8cm} L{9.6cm}}
+\caption{Gateway components} \\
+\toprule
+\textbf{Component} & \textbf{EGP} & \textbf{Why this part, and what it connects to} \\
+\midrule
+\endfirsthead
+\multicolumn{3}{l}{\textit{(continued)}} \\
+\toprule
+\textbf{Component} & \textbf{EGP} & \textbf{Why this part, and what it connects to} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Raspberry Pi Zero 2 W & 2,240--3,500 &
+Needs to run a real always-on Linux service with an HTTP client to the cloud
+and a local datastore (the node registry) --- a job for a real OS and
+filesystem, which the ESP32 can't give. A full Pi 4 would be unneeded compute
+for what's essentially forward-and-lookup work, per the build plan's own
+note. Serves the gateway-side half of \textbf{C1}, \textbf{C3}, \textbf{C6},
+\textbf{C9}. Set up in G1. \emph{Biggest single line item --- the build plan
+explicitly allows a repurposed laptop instead for GW-M1, since this
+milestone only needs to run on synthetic traffic (G2), never waiting on
+Module 1's hardware.} \\
+\addlinespace
+Micro-SD card, 16GB Class 10 & 200--400 &
+Boot media and local datastore for the Pi --- holds G6's node registry
+table. \\
+\addlinespace
+5V/2.5A Micro-USB power supply & 100--150 (est.) &
+Standard Pi Zero power requirement; an underpowered phone charger causes
+intermittent brownouts that look like mysterious bugs later. \\
+\addlinespace
+SX1278 ``Ra-02'' LoRa module, \textbf{433MHz} & 400--500 &
+Must be the exact same band as every node's module --- the one hard
+compatibility constraint in the whole list. Received by G3 once a real
+node (N4) exists; validated against G2's mock traffic first so this module
+is never blocked waiting on Module 1. \\
+\addlinespace
+Female-female jumper wires & 40--90 &
+Wires the LoRa module to the Pi's SPI GPIO header. \\
+\midrule
+\textbf{Subtotal, gateway} & \textbf{2,980--4,640} & \\
+\end{longtable}
+
+\bigskip
+\noindent\textbf{Total, one working node + gateway: roughly 4,680--7,565 EGP.}
+The gateway stays mains-powered by design (C1: ``only the gateway needs an
+internet connection'' implies a fixed, infrastructure-connected point) ---
+no battery needed there. The node now carries \emph{two} separate battery
+domains: a swappable 2-cell (2S, $\sim$7.4V) 18650 pack for the
+ESP32/sensors/radio, stepped down to a clean 5V by its own buck converter
+before reaching the DevKit, and a 3-cell 18650 pack dedicated to the valve,
+so the valve's continuous draw-while-open never competes with the logic
+circuit's power budget.
+
+% ============================================================
+\section{Notes}
+% ============================================================
+\begin{itemize}[leftmargin=*]
+\item \textbf{433MHz is not an arbitrary pick, but it isn't chosen for raw
+technical superiority either.} LoRa modules ship tuned to a regional ISM
+band (433 / 868 / 915MHz) at the antenna-matching level --- this is not
+software-configurable. 433MHz is used because it's the band that's legal
+here and what Egyptian retailers actually stock. The constraint that
+actually matters is that \emph{every} node and the gateway share the
+identical band; mismatching bands means the two ends cannot hear each other
+at all, regardless of which band was picked.
+\item Prices are online-retailer listings (Amazon.eg, Jumia, Microohm,
+Makers Electronics, Ekostra) surveyed October 2026. Physical electronics
+markets often undercut these, especially for the Pi Zero 2 W --- worth an
+in-person price check before committing to that purchase given its size
+relative to everything else on this list.
+\item The Pi Zero 2 W can be deferred: GW-M1 only requires something that
+boots and runs code against G2's synthetic traffic, and the build plan
+explicitly names a repurposed laptop as sufficient for this milestone.
+\item Per-unit cost here is for \emph{one} node. NODE-M4 (every physical node
+built to spec) multiplies this by the fleet's node count --- validate the
+design on one bench node before buying parts for the rest.
+\end{itemize}
+
+\end{document}

@@ -1,0 +1,619 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{times}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue,citecolor=blue}
+
+\titleformat{\section}{\normalfont\Large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries}{\thesubsection}{1em}{}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\definecolor{codebg}{rgb}{0.96,0.96,0.96}
+\lstset{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  breaklines=true,
+  columns=fullflexible,
+  showstringspaces=false
+}
+
+\title{\textbf{NileGuard} \\[6pt]
+\large Field Node --- Wokwi Wiring Log (Module 1, Milestones NODE-M1 / NODE-M2)}
+\author{Hardware + Network Pair \\ Faculty of Engineering, Ain Shams University \\
+Computer Engineering and Artificial Intelligence}
+\date{Cairo, October 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+This log records the exact Wokwi simulation wiring built so far for the
+NileGuard field node, working toward \textbf{NODE-M1} (bench powered up) and
+\textbf{NODE-M2} (core behavior proven: calibrated reading out, command in,
+relay/valve actuates). It lists every connection made, the test code used to
+verify each stage, how each stage was confirmed working, and --- explicitly
+--- everything that is \emph{not yet} wired, so nothing gets assumed done by
+mistake later.
+\end{abstract}
+
+% ============================================================
+\section*{STATUS UPDATE --- 2026-11-28 (battery power)}
+\begin{itemize}[nosep]
+    \item New headless sketch \texttt{NileGuard\_Battery\_PiTest} (LoRa TX 10\,dBm, 8\,s task watchdog,
+    restart reason shown on the LED at power-up, lifetime brownout/freeze counters in every packet). Gateway
+    \texttt{nileguard\_gateway.py} now serves a web page on port 8080 (readings + relay ON/OFF).
+    \item USB power: PASS, packets every 10\,s at about $-42$\,dBm, relay commands acknowledged.
+    \item Buck power (MP1584 at 5.0\,V into VIN): FAIL. Restart loop, zero packets reached the Pi.
+    Measured 5.10\,V at the buck with no load and 4.81\,V at VIN while running, which implies about 3.6\,$\Omega$ of
+    wiring. The AMS1117 needs VIN $\geq$ 4.6\,V (1.3\,V worst-case dropout), so the limit is about
+    1.5\,$\Omega$ at the 275\,mA peak.
+    \item Decision: do \textbf{not} raise the buck voltage. Fix = power design v3: star wiring, C1 470\,$\mu$F at
+    VIN, C3 100\,$\mu$F at the relay, C4 100\,$\mu$F + 0.1\,$\mu$F at the LoRa module, C6 1\,$\mu$F from EN to
+    GND, and R2 10\,k$\Omega$ from the relay transistor's base to GND. Full design, calculations and test
+    procedure: bring-up guide v3, Stage 10 (\texttt{tools/power\_calcs.py}).
+    \item Hypothesis, not yet proven. The 3.6\,$\Omega$ figure assumes about 80\,mA (not measured), the regulator part
+    is taken from Espressif's reference board, and one watchdog reset also happened on USB. The free direct-wire
+    test in guide 10.3a checks it today, before any parts are bought.
+\end{itemize}
+
+\section*{STATUS UPDATE --- 2026-11-19}
+\begin{itemize}[nosep]
+    \item Soil AO stays on \textbf{GPIO34}. A move to D15 was considered and rejected: D15 is ADC2 (dead while
+    WiFi is on) and a strapping pin, while D34 has no such conditions.
+    \item Bench power now: USB supply $\to$ buck converter $\to$ ESP32 VIN/GND. A buck fed 5V cannot output a
+    full 5V --- check VIN under load stays $\geq$4.4V.
+\end{itemize}
+
+\section*{STATUS UPDATE --- 2026-11-14 (supersedes the 2026-11-01 pin map below)}
+\begin{itemize}[nosep]
+    \item \textbf{ESP32 now seated on the breadboard} straddling the centre gap. Only VIN, GND and D34 are used on
+    the VIN side; everything else moved to the 3V3 side. \textbf{New pins:} LoRa RST GPIO14$\to$\textbf{GPIO21},
+    LoRa DIO0 GPIO27$\to$\textbf{GPIO17 (TX2)}, relay IN GPIO26$\to$\textbf{GPIO22}. Sketches in
+    \texttt{Documents\textbackslash Arduino} updated to match. Separate rails: 3.3V (sensors + LoRa) and 5V from VIN (relay only).
+    \item \textbf{Relay:} by-hand test passed (IN floating = OFF, IN to GND = click + COM--NO closed) $\Rightarrow$
+    \textbf{NODE-M1 (N1+N2) done}. Driving the 5V active-low board directly from a 3.3V GPIO leaves it stuck ON;
+    powering the relay from 3V3 fails to pull the coil in; a series 1N4007 in the IN line did not work either.
+    Decision: drive IN through an NPN transistor (D22 $\to$ 1k $\to$ base, emitter GND, collector IN, HIGH = ON).
+    \textbf{One of the two relay boards is dead on arrival} (no LEDs at all).
+    \item \textbf{Pi Zero W V1.1 has no header pins} (photo-confirmed) --- 2x20 header must be soldered before the
+    SX1278 can be wired. MicroSD card (1\,TB, previously a dashcam card) backed up to
+    \texttt{SDcard\_backup\_2026-11-14} then released for flashing. OS: choose device ``Raspberry Pi Zero'' in
+    Imager and take its 32-bit Lite image (the earlier ``Bullseye only'' note was an over-correction: 64-bit images
+    are the ones that exclude ARMv6).
+    \item The blue ``10A, 3.7/7.4/11.1V'' board is a BMS, not a buck converter --- buck still to buy.
+    \item Bring-up guide regenerated as v2 from \texttt{tools/build\_bringup\_guide.py} (+ \texttt{tools/diagrams.py});
+    v1 archived in \texttt{Archive/bringup\_guide\_v1\_2026-11-01}.
+\end{itemize}
+
+\section*{STATUS UPDATE --- real physical hardware, 2026-11-01}
+% ============================================================
+\noindent\textbf{Everything below this box supersedes the Wokwi-simulation
+sections further down this document}, which are kept only as historical
+planning notes. This is the real, bench-confirmed state as of today, on
+actual purchased hardware (not a simulator).
+
+\subsection*{Board and toolchain}
+\begin{itemize}[nosep]
+    \item Physical board: \textbf{30-pin ESP32-WROOM-32 DevKit}, CP2102
+    USB-UART chip. Board does \emph{not} fit the breadboard with usable free
+    columns on both sides --- the ESP32 is kept sitting \emph{beside} the
+    breadboard, never seated in it. Every ESP32-to-breadboard link is a
+    female-to-male jumper (female end on the ESP32's pin, male end into the
+    breadboard) --- never wire-to-wire chaining, never a female end pushed
+    into a breadboard hole (it won't make contact).
+    \item \textbf{CP2102 driver had to be installed manually} --- Windows
+    didn't have it by default (device showed as ``CP2102 USB to UART Bridge
+    Controller'' with an error status, no COM port). Fixed via
+    \texttt{pnputil /add-driver silabser.inf /install} using the official
+    Silicon Labs INF package (downloaded directly, Chocolatey's
+    \texttt{cp210x-vcp-drivers-win10} package is broken/outdated upstream).
+    Expect to redo this driver step on any other PC used for flashing.
+    \item Arduino IDE 2.x installed, with the \texttt{esp32:esp32} core
+    (v3.3.12, Espressif's official board package --- not the IDE's bundled
+    placeholder \texttt{arduino:esp32}) installed via the bundled
+    \texttt{arduino-cli}. Libraries installed: \textit{DHT sensor library},
+    \textit{Adafruit Unified Sensor}, \textit{LoRa} (sandeepmistry).
+    \item Working test sketches live in \texttt{Documents\textbackslash
+    Arduino\textbackslash} on the build PC: \texttt{NileGuard\_Stage1\_Alive},
+    \texttt{..\_Stage3\_DHT22}, \texttt{..\_Stage4\_SoilSensor},
+    \texttt{..\_Stage5\_Relay}, \texttt{..\_Stage7\_LoRa},
+    \texttt{..\_Combined\_Test} (DHT22 + soil + LoRa together, confirmed
+    working end to end), \texttt{..\_DHT22\_PinScanner} (manual-advance
+    diagnostic tool, kept for future sensor-pin debugging).
+\end{itemize}
+
+\subsection*{Confirmed pin map (real, as wired)}
+\begin{longtable}{L{3.5cm}L{2.5cm}L{8cm}}
+\toprule
+\textbf{Signal} & \textbf{ESP32 pin} & \textbf{Status} \\
+\midrule
+\endhead
+DHT22 DATA & GPIO4 (\texttt{D4}) & \textbf{Confirmed working.} \\
+Soil sensor AOUT & GPIO34 (\texttt{D34}) & \textbf{Confirmed working.} \\
+Relay IN & GPIO26 & Not yet tested (see below). \\
+LoRa SCK/MISO/MOSI/NSS/RST & GPIO18/19/23/5/14 & \textbf{Confirmed working.} \\
+LoRa DIO0 & \textbf{GPIO27} & \textbf{Confirmed working.} Deliberately moved
+off GPIO2 (a boot-strapping pin) --- this deviation from the original
+pin-map research doc is intentional, keep it. \\
+\bottomrule
+\end{longtable}
+
+\subsection*{Per-component findings}
+\begin{itemize}[nosep]
+    \item \textbf{DHT22 (AM2302):} this specific breakout's pin order,
+    left to right, is \texttt{GND / VCC / DATA} --- not
+    \texttt{VCC/DATA/GND} as earlier docs assumed. Matched correctly.
+    Root cause of an earlier ``failed to read'' was a bad
+    female-to-female wire sitting in a breadboard hole (no real contact) ---
+    fixed by using a proper male-to-female wire instead.
+    \item \textbf{Soil sensor is NOT the 3-pin capacitive V1.2 originally
+    specced.} The physical part in hand is a \textbf{4-pin resistive module}
+    (\texttt{VCC/GND/DO/AO}). \texttt{DO} is left unconnected (simple
+    fixed-threshold trigger, not useful here); \texttt{AO}$\to$GPIO34 is
+    what's used, matching the original plan's pin assignment even though the
+    sensor type changed. \textbf{Polarity is inverted} vs. what the
+    capacitive-sensor docs assumed: this sensor reads \textbf{raw
+    $\approx$0 when dry (open air)} and \textbf{raw $\approx$4095 fully
+    submerged in water}, scaling smoothly with submersion depth in between
+    --- confirmed via direct water test, behaving exactly as a resistive
+    sensor should. \textbf{When N3's real calibration is done, the
+    \texttt{map()} conversion must use dry as the LOW reference and wet as
+    the HIGH reference} (\texttt{map(raw, dryRaw, wetRaw, 0, 100)} with
+    \texttt{dryRaw < wetRaw}) --- the opposite direction from what the
+    original capacitive-sensor-based notes assumed. Durability note carried
+    forward unchanged: resistive probes corrode faster in soil over weeks of
+    field exposure than the originally-specced capacitive type --- fine for
+    bench work now, worth re-evaluating before real field deployment.
+    \item \textbf{LoRa (SX1278, 433MHz):} wired per the pin map above,
+    confirmed \texttt{LoRa.begin()} succeeds and packets send without
+    crashing, as part of the combined test sketch alongside live DHT22 +
+    soil readings. This proves the SPI wiring and the chip itself are good.
+    \textbf{Not yet proven: actual reception anywhere} --- no second
+    LoRa module/gateway exists yet to receive it, which matches the build
+    plan's own note that N4 isn't formally ``done'' until G3 (gateway
+    receive) exists. Treat as provisional, not a gap in the work done.
+    \item \textbf{Relay: NOT yet click-tested.} Correction worth keeping:
+    the basic N2 click test (VCC/GND/IN only, driven directly) needs
+    \emph{no screwdriver at all} --- that's only required later for N5,
+    attaching the real valve's bare wires to the relay's COM/NO
+    \emph{screw} terminals. The click test itself is plain jumper wires,
+    same as every other sensor.
+\end{itemize}
+
+\subsection*{Battery power --- confirmed and clarified}
+\begin{itemize}[nosep]
+    \item \textbf{Battery-only power-up confirmed working}: 2$\times$18650
+    cells (2S, series) wired \texttt{+}$\to$\texttt{VIN}, \texttt{-}$\to$
+    \texttt{GND}, board's power LED lit with no USB connected. This is
+    genuine proof-of-power on battery, independent of the earlier
+    USB-based proof.
+    \item \textbf{Hard rules reconfirmed, keep enforcing these on every
+    future session:} never connect USB and a battery at the same time
+    (VIN/5V are tied together on this board --- two sources fighting on
+    that net risks damaging the board or the PC's USB port). The battery's
+    \texttt{+} must only ever reach \texttt{VIN} (or \texttt{5V}) ---
+    \emph{never} the \texttt{3V3} pin (that's the regulator's
+    \emph{output}, not an input --- raw battery voltage there kills the
+    chip almost instantly) and \emph{never} the shared breadboard 3.3V
+    rail directly (would overvolt every 3.3V-only sensor hanging off that
+    rail at once). The battery must always go through the ESP32's own
+    onboard regulator via \texttt{VIN} --- there is no other safe path to
+    power the sensor rail from the battery.
+    \item \textbf{Team has a 2S BMS protection board}, confirmed it is
+    \emph{not} a voltage regulator --- it only protects the cells
+    (over/under-voltage and over-current cutoff) and passes the pack's
+    raw $\sim$7.4--8.4V through essentially unchanged. Real chain once a
+    buck converter is also on hand: \texttt{cells
+    $\to$ BMS $\to$ buck converter (trimmed to 5.0V, verified on a
+    multimeter before ever touching VIN) $\to$ ESP32 VIN}. Buck converter
+    possession not yet confirmed as of this update --- bare BMS-to-VIN
+    (skipping the buck stage) is an acceptable interim for bench power-up
+    testing without LoRa actively transmitting, but should not be relied on
+    once LoRa TX current is part of the loop (brownout risk on the onboard
+    regulator, per the original wiring-research doc's \S4a finding).
+\end{itemize}
+
+\subsection*{Gateway side (Module 2) --- software/tooling only so far}
+\begin{itemize}[nosep]
+    \item Build PC has \textbf{Raspberry Pi Imager} and VS Code's
+    \textbf{Remote - SSH} extension installed, ready for G1.
+    \item \textbf{Correction: the physical board is a Pi Zero W (original),
+    not a Zero 2 W.} 40-pin GPIO header and the SX1278 wiring table are
+    unaffected (identical either way), but the OS image is not --- needs
+    \textbf{``Raspberry Pi OS Lite (Legacy, Bullseye, 32-bit)''}, since the
+    current default Bookworm image dropped support for the Zero W's older
+    ARMv6 chip.
+    \item \textbf{Unresolved, parked:} the SD card reader is not currently
+    detected by Windows at all (no removable disk, no card-reader device
+    enumerated anywhere in Device Manager/WMI) --- not yet a ``bad card''
+    problem, it's a ``no reader visible'' problem. First step next time:
+    confirm the reader itself shows up as a device before troubleshooting
+    the card.
+\end{itemize}
+
+\subsection*{Milestone status against the build plan}
+\begin{itemize}[nosep]
+    \item \textbf{N1} (component selection) --- done.
+    \item \textbf{N2} (bench power-up) --- MCU boot, DHT22, soil sensor all
+    confirmed; \textbf{only the relay click test remains} to close this out
+    (no screwdriver needed, see above). NODE-M1 is one test away.
+    \item \textbf{N3} (real dry/wet calibration) --- not done yet; today's
+    water test confirmed responsiveness and the correct \texttt{map()}
+    direction, but the formal dry-soil/wet-soil recording hasn't happened.
+    \item \textbf{N4} (calibrated reading over radio) --- provisionally
+    proven on the TX side only (sends without crashing, correct packet
+    shape); formally blocked on G3 existing, per the plan itself, not a gap.
+    \item \textbf{N5} (command in, relay out, confirm) --- not started;
+    comes after the relay click test and N3.
+    \item Enclosure/field-packaging work (N9+) intentionally not started ---
+    discussed and deferred on purpose, see the existing field-enclosure
+    design note further down this document (PVC-pipe-with-endcaps is the
+    low-effort reference option; a Tinkercad-designed custom box is a
+    reasonable later upgrade once final component layout is locked in,
+    not before).
+\end{itemize}
+
+% ============================================================
+\section{Component shopping list (exact names for the shop)}
+% ============================================================
+These are the exact product names to ask for --- say these phrases directly
+to the shopkeeper or search listings for them, rather than a generic category
+name.
+
+\subsection*{Stage A}
+\begin{longtable}{L{6cm}L{2cm}L{6cm}}
+\toprule
+\textbf{Exact item} & \textbf{Qty} & \textbf{What to check for} \\
+\midrule
+\endhead
+ESP32-WROOM-32 DevKitC (38-pin or 30-pin), CP2102 or CH340 USB chip & 1 & pins pre-soldered \\
+Capacitive Soil Moisture Sensor v1.2 & 1 (2 if cheap) & must say ``capacitive,'' not resistive \\
+DHT22 (AM2302) Temperature Humidity Sensor Module & 1 & buy the 3-pin (or 4-pin) breakout \emph{module} with a small PCB, not the bare 4-leg sensor \\
+Breadboard 830 point (full-size, solderless) & 1--2 & ``830 point/tie-points'' \\
+Jumper Wire Kit --- Male-Male, Male-Female, Female-Female (Dupont, 20cm) & 1 kit & \\
+USB cable --- Micro-USB to USB-A (or USB-C, check the board's port) & 1 & match the board's actual port \\
+\bottomrule
+\end{longtable}
+
+\subsection*{Stage B}
+\begin{longtable}{L{6cm}L{2cm}L{6cm}}
+\toprule
+\textbf{Exact item} & \textbf{Qty} & \textbf{What to check for} \\
+\midrule
+\endhead
+5V 1-Channel Relay Module (opto-isolated, with indicator LED) & 1 & must say ``module,'' optocoupler/opto-isolated \\
+12V DC Solenoid Valve, normally closed, 1/2 inch (water) & 1 (optional for now) & ``normally closed'' (NC) \\
+5mm LED assortment pack \emph{or} small 5V DC motor (TT motor) & a few & cheap stand-in for the valve before buying the real one \\
+Digital Thermo-Hygrometer (small LCD temperature/humidity meter) & 1 & any cheap one, used only as a calibration reference \\
+\bottomrule
+\end{longtable}
+
+\subsection*{Bench tools (one-time)}
+\begin{longtable}{L{6cm}L{2cm}L{6cm}}
+\toprule
+\textbf{Exact item} & \textbf{Qty} & \textbf{What to check for} \\
+\midrule
+\endhead
+Digital Multimeter (basic, e.g.\ ``DT830B'' or similar) & 1 & \\
+Resistor Assortment Kit (1/4W, various values, $\sim$300pcs) & 1 & \\
+\bottomrule
+\end{longtable}
+
+% ============================================================
+\section{Design note: DHT22 placement must stay above ground}
+% ============================================================
+The DHT22 measures \emph{ambient air} temperature and humidity via a small
+hygroscopic film exposed to open air --- it is \textbf{not} a soil sensor and
+is \textbf{not} waterproof/sealed. Burying it underground, or sealing it
+inside a non-vented enclosure in contact with wet soil, causes two separate
+problems:
+\begin{itemize}[nosep]
+    \item \textbf{Wrong measurement:} a buried or sealed DHT22 reads the tiny
+    trapped air pocket around itself, which saturates to roughly 100\%
+    humidity almost immediately --- not the ambient climate the system
+    actually needs for the water-need model, and not a soil moisture reading
+    either (that is a different physical quantity, already covered by the
+    capacitive soil sensor).
+    \item \textbf{Physical damage:} sustained condensation/moisture contact
+    degrades the sensor's hygroscopic film and corrodes its exposed
+    terminals over time.
+\end{itemize}
+\textbf{Correct placement:} mount the DHT22 above ground, at roughly canopy
+height, inside a small vented/shielded enclosure (a radiation shield or even
+a simple slotted cup) that blocks direct rain and sun while still allowing
+open air flow through it. Soil-side moisture sensing stays entirely on the
+capacitive soil moisture sensor, which is designed to be buried at root
+depth.
+
+% ============================================================
+\section{Design note: soil moisture sensor depth}
+% ============================================================
+Depth should match the \textbf{root zone of the crop being monitored}, not a
+fixed/arbitrary number:
+\begin{itemize}[nosep]
+    \item Shallow-rooted plants (herbs, lettuce, young seedlings): roughly
+    5--10 cm (2--4 in).
+    \item Larger/established field crops: roughly 15--30 cm (6--12 in).
+    \item \textbf{Potato}: target $\sim$15 cm --- tuber-zone moisture needs to
+    stay fairly consistent; uneven moisture there causes cracking/scab.
+    \item \textbf{Tomato}: target $\sim$20--25 cm --- more drought-tolerant
+    once established, but its working root zone sits a bit deeper; moisture
+    is critical during fruiting.
+    \item If running one shared node for a bed with both tomato and potato,
+    split the difference around $\sim$18--20 cm, or run two separate soil
+    probes (cheap, $\sim\$3$--$5 each, just another ADC-capable GPIO on the
+    ESP32) for crop-specific accuracy.
+\end{itemize}
+Only the probe/prongs go into the soil --- the sensor's PCB section must stay
+above the insertion-depth line printed on the board, to protect the
+electronics from moisture.
+
+For the current bench calibration (task N3, dry-cup/wet-cup test), exact
+depth does not matter --- just keep it consistent (fully submerge to the
+printed line) between both reference cups so the two readings are
+comparable.
+
+% ============================================================
+\section{Design note: field enclosure concept}
+% ============================================================
+Proposed layout: a sealed cylindrical enclosure holding the ESP32,
+battery, and relay/motor driver, with the DHT22 and the soil moisture
+probe on external cables, and the solenoid valve mounted outside (inline with
+the water pipe) and wired back to the relay. Feasible for the current
+bench/demo scope (NODE-M1/M2), with the following requirements to make it
+actually survive outdoors:
+
+\begin{itemize}[nosep]
+    \item \textbf{Sealed cable pass-throughs} for every wire leaving the box
+    (DHT22 cable, soil probe cable, relay-to-valve wire) --- a cable gland, or
+    at minimum a grommet plus silicone sealant. An unsealed hole is the main
+    way water reaches the battery and ESP32.
+    \item \textbf{Non-metallic enclosure.} A metal box acts as a Faraday cage
+    and kills the ESP32's WiFi signal (same concern would apply to a LoRa
+    antenna later). Use plastic/PVC --- a length of PVC pipe with end caps is
+    a common, genuinely weatherproof DIY option.
+    \item \textbf{DHT22 physically separated} from both the box and the valve
+    --- mount it on its own short arm/stake above canopy height. The box's
+    electronics generate some heat and the valve sprays/drips when open; either
+    one next to the DHT22 will skew its readings.
+    \item \textbf{Battery heat management.} A sealed box in direct sun gets
+    hot inside, and the 18650 Li-ion cell degrades faster (and is less safe)
+    at high temperature. Use a light-colored/reflective enclosure and
+    shade/elevate it rather than resting it flat on dark soil.
+\end{itemize}
+
+\textbf{Scope note:} this single-enclosure design is appropriate for the
+current bench/demo scope. In a real multi-zone field deployment, the valve is
+often physically separated from the sensor stake entirely --- it sits at the
+water manifold serving a whole zone, while multiple sensor stakes are
+scattered through that zone reporting back to it. Not a concern for now, but
+worth remembering once past bench testing.
+
+% ============================================================
+\section{Simulation setup}
+% ============================================================
+\textbf{Platform:} Wokwi (web-based circuit simulator), \texttt{diagram.json}
++ Arduino-framework C++ sketch.
+
+\textbf{Board used:} \texttt{board-esp32-s2-devkitm-1} (ESP32-S2 DevKitM-1).
+Note this is the \textbf{S2} variant, not the plain ESP32-WROOM-32 originally
+scoped in the component shopping list --- functionally fine for this bench
+stage (same GPIO-level behavior for simple digital I/O), but worth
+re-confirming against whichever physical board is actually purchased, since
+exact safe/strapping pin numbers can differ between ESP32 variants.
+
+\textbf{Parts placed on the canvas:} one breadboard, the ESP32-S2 DevKitM-1,
+one DHT22 module, one relay module, one red LED, one 1k$\Omega$ resistor.
+
+% ============================================================
+\section{Connections made so far}
+% ============================================================
+
+\subsection*{Power rails}
+The breadboard's top power rail pair is shared by every part below instead of
+wiring each part straight back to the ESP32 individually.
+
+\begin{longtable}{L{4cm}L{4cm}L{6cm}}
+\toprule
+\textbf{From} & \textbf{To} & \textbf{Purpose} \\
+\midrule
+\endhead
+\texttt{esp:3V3} & breadboard \texttt{tp} rail (top positive) & main 3.3V supply rail for all sensor/relay logic \\
+\texttt{esp:GND.1} & breadboard \texttt{tn} rail (top negative) & main ground rail \\
+\bottomrule
+\end{longtable}
+
+\noindent\textit{Note:} \texttt{esp:5V} is also connected, but only to an
+isolated breadboard column (\texttt{bb1:2t.b}), \textbf{not} to the shared
+power rail --- it is currently unused by anything and is not the same
+electrical node as the \texttt{tp} rail above.
+
+\noindent\textit{Forward note (see
+\texttt{NileGuard\_FieldNode\_Wiring\_Research.md} \S4b):} once the buck
+converter feeds \texttt{esp:5V} a real regulated 5V instead of this being an
+inert pin, move the relay's \texttt{VCC} from the \texttt{tp} (3.3V) rail
+onto \texttt{esp:5V} --- the relay's coil is spec'd for 5V, and 3.3V only
+clicked reliably here because the load-side loop is just a resistor and LED,
+not the real 12V solenoid.
+
+\subsection*{DHT22 (temperature + humidity sensor)}
+This specific DHT22 breakout exposes 4 pins: \texttt{VCC}, \texttt{GND},
+\texttt{SDA}, \texttt{NC}. Despite the I$^2$C-style label, \texttt{SDA} here is
+the sensor's single data line (DHT22 is not an I$^2$C device) --- the module
+simply reuses a generic 4-pin silkscreen footprint.
+
+\begin{longtable}{L{3cm}L{4cm}L{6cm}}
+\toprule
+\textbf{DHT22 pin} & \textbf{Connects to} & \textbf{Notes} \\
+\midrule
+\endhead
+\texttt{VCC} & \texttt{tp} rail (3.3V) & power \\
+\texttt{GND} & \texttt{tn} rail (GND) & ground \\
+\texttt{SDA} & \texttt{esp:16} (GPIO16) & data line, direct wire, no extra pull-up needed (module has one built in) \\
+\texttt{NC} & \textbf{nothing} & not connected on purpose --- dummy pin, no internal function \\
+\bottomrule
+\end{longtable}
+
+\subsection*{Relay module (simulated valve driver)}
+\begin{longtable}{L{3cm}L{4cm}L{6cm}}
+\toprule
+\textbf{Relay pin} & \textbf{Connects to} & \textbf{Notes} \\
+\midrule
+\endhead
+\texttt{VCC} & \texttt{tp} rail (3.3V) & relay coil + optocoupler power \\
+\texttt{GND} & \texttt{tn} rail (GND) & ground \\
+\texttt{IN} & \texttt{esp:17} (GPIO17) & control signal from ESP32; HIGH = energize relay \\
+\texttt{COM} & \texttt{tp} rail (3.3V) & feeds the load-side loop below \\
+\texttt{NO} & resistor \texttt{r1} leg 1 & closes to \texttt{COM} only while relay is energized \\
+\texttt{NC} & \textbf{nothing} & normally-closed contact, unused in this design \\
+\bottomrule
+\end{longtable}
+
+\subsection*{Load-side loop: resistor + LED (stands in for the valve)}
+\begin{longtable}{L{3cm}L{4cm}L{6cm}}
+\toprule
+\textbf{Pin} & \textbf{Connects to} & \textbf{Notes} \\
+\midrule
+\endhead
+\texttt{r1} leg 1 & \texttt{relay1:NO} & current-limiting resistor, 1k$\Omega$ \\
+\texttt{r1} leg 2 & \texttt{led1:A} (anode) & \\
+\texttt{led1:C} (cathode) & \texttt{tn} rail (GND) & completes the loop back to ground \\
+\bottomrule
+\end{longtable}
+
+When \texttt{IN} is driven HIGH, \texttt{COM}--\texttt{NO} closes, completing
+\texttt{3.3V rail} $\to$ \texttt{relay COM/NO} $\to$ \texttt{resistor} $\to$
+\texttt{LED} $\to$ \texttt{GND}, lighting the LED. This is the current stand-in
+for ``the valve actuates.''
+
+% ============================================================
+\section{Test code used}
+% ============================================================
+\begin{lstlisting}[language=C++]
+#include <DHT.h>
+
+#define DHTPIN 16
+#define DHTTYPE DHT22
+#define RELAY_PIN 17
+
+DHT dht(DHTPIN, DHTTYPE);
+
+void setup() {
+  Serial.begin(115200);
+  delay(1000);
+  Serial.println("DHT22 + relay test starting...");
+  dht.begin();
+
+  pinMode(RELAY_PIN, OUTPUT);
+  digitalWrite(RELAY_PIN, LOW);   // start with relay (valve) OFF
+}
+
+void loop() {
+  float humidity = dht.readHumidity();
+  float tempC = dht.readTemperature();
+
+  if (!isnan(humidity) && !isnan(tempC)) {
+    Serial.print("Humidity: ");
+    Serial.print(humidity);
+    Serial.print(" %   Temperature: ");
+    Serial.print(tempC);
+    Serial.println(" C");
+  } else {
+    Serial.println("Failed to read from DHT sensor - check wiring!");
+  }
+
+  Serial.println("Relay ON (valve open)");
+  digitalWrite(RELAY_PIN, HIGH);
+  delay(3000);
+
+  Serial.println("Relay OFF (valve closed)");
+  digitalWrite(RELAY_PIN, LOW);
+  delay(3000);
+}
+\end{lstlisting}
+
+\textbf{Required Wokwi libraries} (\texttt{libraries.txt}): \textit{DHT sensor
+library} and \textit{Adafruit Unified Sensor}.
+
+% ============================================================
+\section{How each stage was confirmed}
+% ============================================================
+\begin{itemize}[nosep]
+    \item \textbf{DHT22 wiring:} ran the sketch, opened the Serial Monitor,
+    then dragged the DHT22 part's humidity/temperature sliders in the Wokwi UI
+    and confirmed the printed values changed accordingly (rules out a
+    dead/miswired sensor).
+    \item \textbf{Relay + LED wiring:} confirmed the LED turns on exactly when
+    the console prints ``Relay ON (valve open)'' and off when it prints
+    ``Relay OFF (valve closed)''; also confirmed the relay module's own
+    on-canvas indicator switches in sync. Both together confirm the
+    control-side wiring (GPIO17 $\to$ relay \texttt{IN}) and the load-side
+    wiring (relay \texttt{COM}/\texttt{NO} $\to$ resistor $\to$ LED $\to$ GND).
+\end{itemize}
+
+% ============================================================
+\section{Not connected yet}
+% ============================================================
+These exist either as unpurchased components, unplaced simulation parts, or
+unused pins --- explicitly \textbf{not} part of the circuit as of this log,
+so they should not be assumed working in later steps:
+
+\begin{itemize}[nosep]
+    \item \textbf{Capacitive soil moisture sensor} --- not wired in simulation
+    yet, and not covered by this log at all (deferred on purpose, per the
+    shopping-list plan).
+    \item \textbf{Real solenoid valve} --- not purchased or simulated; the
+    relay currently drives only the LED/resistor stand-in, not an actual
+    valve.
+    \item \textbf{Battery + charging circuit} (e.g.\ 18650 cell + TP4056
+    module) --- not wired; the node is currently powered only via USB through
+    the simulated/real ESP32 board. Needed later for NODE-M3 (N6--N7), not for
+    the current milestones.
+    \item \textbf{Relay's \texttt{NC} (normally-closed) contact} --- physically
+    present on the module but not wired to anything; only \texttt{NO} is used.
+    \item \textbf{DHT22's \texttt{NC} pin} --- present on this breakout but
+    intentionally left unconnected (dummy pin, no function).
+    \item \textbf{\texttt{esp:5V} line} --- connected only to an isolated,
+    otherwise-unused breadboard column; not tied into the shared power rail
+    and not powering anything right now.
+    \item \textbf{Gateway side (Module 2)} --- no physical hardware yet. A
+    Raspberry Pi Zero 2 W and a radio receiver matched to whatever
+    node$\leftrightarrow$gateway link is finally chosen are both deferred until
+    GW-M2 (real traffic path); GW-M1 only needs a mock-packet script running on
+    a laptop, which is a separate piece of work not covered by this hardware
+    log.
+    \item \textbf{Radio/connectivity choice (WiFi vs.\ LoRa)} --- not finalized
+    for field deployment. Current bench work uses the ESP32's built-in WiFi by
+    default; this is a placeholder, not a locked-in decision, and should be
+    revisited with the full team before NODE-M4/GW-M2.
+\end{itemize}
+
+% ============================================================
+\section{Next steps (mapped to the build plan)}
+% ============================================================
+\begin{enumerate}[nosep]
+    \item Wire the capacitive soil moisture sensor and calibrate it against
+    wet/dry reference points (task N3).
+    \item Send a calibrated reading over WiFi to the gateway's mock-packet
+    script in the agreed packet format (task N4), coordinating the exact
+    field layout with whoever is building G2.
+    \item Replace the fixed timer in the relay test with a real incoming
+    command packet that drives the relay and reports back the state actually
+    reached (task N5).
+\end{enumerate}
+
+\end{document}

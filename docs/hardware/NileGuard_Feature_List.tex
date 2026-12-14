@@ -1,0 +1,407 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{times}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{xcolor}
+
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue,citecolor=blue}
+
+\titleformat{\section}{\normalfont\Large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries}{\thesubsection}{1em}{}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\title{\textbf{NileGuard} \\[6pt]
+\large Proposed Features for Our Smart Irrigation System}
+\author{Team of Four \\ Faculty of Engineering, Ain Shams University \\
+Computer Engineering and Artificial Intelligence}
+\date{Cairo, October 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+This document proposes the feature set for NileGuard, a scalable, plug-and-play
+IoT platform for adaptive smart irrigation. Features are organized into
+\textbf{Core} (must ship) and \textbf{Secondary} (built one at a time, in
+priority order, once Core is solid and verified). Each feature states what it
+does, why it matters, and the explicit assumptions bounding its scope.
+\end{abstract}
+
+% ============================================================
+\section{Core Features}
+% ============================================================
+Must ship. These define the system's basic claim to being a scalable,
+trustworthy, measurement-based irrigation platform.
+
+\subsection*{Core 1 --- Long-range, low-power wireless network}
+\textbf{Description:} Each field node communicates wirelessly with a single
+central aggregation point over a long-range, low-power link, rather than
+connecting to the internet individually. Only that central point needs an
+actual internet connection to reach the cloud. This keeps every field node's
+power draw low and its range far greater than a typical short-range wireless
+link would allow, while keeping the internet-facing part of the system to one
+place instead of many.
+
+\textbf{Why it matters:} field sensors are spread out across a plot with no
+power outlet nearby, so range and battery life are real constraints on
+whether this works at all --- not just nice-to-haves.
+
+\textbf{Assumptions:}
+\begin{enumerate}[nosep]
+    \item Exactly one gateway aggregates all field nodes --- the system does
+    not coordinate multiple gateways.
+    \item The gateway's deployment site has internet access (Wi-Fi or
+    Ethernet); no cellular uplink is built.
+    \item Node count and reporting frequency stay within what a single LoRa
+    gateway can realistically handle.
+\end{enumerate}
+
+\subsection*{Core 2 --- Parametric, agronomically grounded decision engine}
+\textbf{Description:} The system decides when and how much to irrigate based
+on a measurable model of actual crop water need --- driven by crop type, soil
+type, growth stage, and current conditions --- rather than a fixed schedule or
+a single hand-set threshold. Because crop and soil characteristics are inputs
+to one model rather than separate hardcoded logic, the same engine handles
+different crops and soils without being rewritten for each one.
+
+\textbf{Why it matters:} water need isn't constant across a season, or across
+crops and soils --- a fixed rule is wrong at some point no matter how
+carefully it's tuned.
+
+\textbf{Assumptions:}
+\begin{enumerate}[nosep]
+    \item The decision model follows an established agronomic water-balance
+    methodology \cite{fao_x0490e}, not an invented threshold rule.
+    \item Exactly two crop types and two soil types are studied and validated
+    in this phase (tomato \& potato; sandy \& alluvial).
+    \item Soil is assumed homogeneous within a single zone, so one moisture
+    reading represents that whole zone.
+    \item The decision engine uses three sensor-read inputs --- soil moisture,
+    temperature, humidity --- plus two user-provided inputs --- crop type and
+    planting date, from which growth stage is derived using that crop's known
+    growth curve. Rainfall is not tracked separately for this phase: soil
+    moisture sensing already reflects any rain that fell, so a separate
+    rainfall record isn't needed to trigger decisions.
+\end{enumerate}
+
+\subsection*{Core 3 --- Zero-touch node provisioning}
+\textbf{Description:} When a new field node is powered on, it automatically
+discovers the system and registers itself --- getting a unique ID and
+appearing in the dashboard --- with no one manually configuring network
+settings on the device. The farmer still manually chooses that node's crop
+and soil type; ``zero-touch'' covers the node getting connected and
+identified, not the agronomic setup.
+
+\textbf{Why it matters:} a system meant to grow past a handful of devices
+can't require someone to manually set up network credentials on every single
+unit --- that doesn't scale, and it's a common reason small IoT prototypes
+never grow past the lab bench.
+
+\textbf{Assumptions:}
+\begin{enumerate}[nosep]
+    \item Zero-touch provisioning automatically assigns each new node a
+    unique ID and zone number --- that part requires no manual setup.
+    Choosing the crop and soil type for that zone remains a deliberate manual
+    decision made by the farmer, not something the system infers or
+    automates.
+\end{enumerate}
+
+\subsection*{Core 4 --- Manual / automatic modes with strict override priority}
+\textbf{Description:} The system supports two ways to control irrigation ---
+a person directly turning a zone's valve on/off, and the automatic decision
+engine. When both could act on the same valve, there's always one clear,
+predictable outcome, not conflicting behaviour. A manual command from a
+person always wins over the automatic system.
+
+\textbf{Why it matters:} automation a farmer can't override is automation
+farmers don't trust. But once a human command and an automatic decision can
+both reach the same valve, the system has to behave predictably, not
+randomly.
+
+\textbf{Assumptions:}
+\begin{enumerate}[nosep]
+    \item There is a single shared pump supplying all zones --- not one pump
+    per zone or node. Individual valves, not separate pumps, control water
+    delivery to each zone.
+    \item A manual command always overrides the automatic one; at any
+    moment, there is exactly one true state for each valve.
+\end{enumerate}
+
+\subsection*{Core 5 --- Fair water allocation under shortage}
+\textbf{Description:} When multiple zones need water at the same time but
+the shared water supply can't serve all of them at once, the system decides
+who gets water first and for how long --- instead of either opening every
+valve together (under-watering everyone) or serving zones in whatever order
+they happen to request (letting the same zone lose out every time).
+
+\textbf{Why it matters:} this is a real, documented problem in shared
+irrigation setups, not a hypothetical one --- water supply pressure and flow
+are themselves limited, and without an explicit rule, either every zone is
+under-served, or whichever zone is ``last in line'' is structurally
+disadvantaged every time. The same inequity is documented in Egyptian
+canal-fed agriculture, between farmers at the head versus the tail of a
+shared channel \cite{icwise2013}.
+
+\textbf{Assumptions:}
+\begin{enumerate}[nosep]
+    \item There is a single shared pump/water source serving all zones (same
+    as Core 4) --- a shortage means the pump's total output can't meet every
+    zone's simultaneous demand.
+    \item Allocation decisions --- who goes first, for how long --- are made
+    automatically based on measured need (e.g., driest zone first, or
+    proportional sharing), not randomly or first-come-first-served.
+\end{enumerate}
+
+\subsection*{Core 6 --- Local resilience during connectivity loss}
+\textbf{Description:} If the connection between the gateway and the cloud
+drops --- an internet outage, for example --- the system doesn't just stop
+making decisions. The gateway keeps irrigation running using a simple local
+rule until the connection comes back, instead of leaving every zone
+unmanaged for the duration of the outage.
+
+\textbf{Why it matters:} a system that depends entirely on a live cloud
+connection to decide anything will fail exactly when infrastructure is least
+reliable --- a power blip, a router reboot --- and a crop's water need
+doesn't pause during an outage.
+
+\textbf{Assumptions:}
+\begin{enumerate}[nosep]
+    \item During an outage, the gateway runs a simple local fallback rule
+    --- for example, a basic moisture threshold --- rather than the full
+    decision engine. The exact rule is yet to be decided, but it's
+    intentionally simpler than the cloud-based model, since its job is to
+    hold things over until the connection returns, not replace it.
+\end{enumerate}
+
+\subsection*{Core 7 --- Swappable battery with power-aware firmware}
+\textbf{Description:} Each field node runs on a battery that can be
+physically swapped out when it runs low, rather than being sealed in. The
+firmware also manages its own power use --- for example, sleeping between
+readings --- to make each battery last longer.
+
+\textbf{Why it matters:} field sensors on fixed or sealed power either need
+frequent site visits to recharge or replace them, which defeats the point of
+unattended monitoring, or they fail silently once power runs out.
+
+\textbf{Assumptions:}
+\begin{enumerate}[nosep]
+    \item Batteries are replaceable in the field without specialized tools.
+    \item The specific power-saving technique (e.g., sleep cycles, adjustable
+    reporting frequency) is yet to be decided, but node firmware is expected
+    to actively manage power rather than run continuously at full draw.
+\end{enumerate}
+
+\subsection*{Core 8 --- Web dashboard with stated-reason alerts and
+recommendations}
+\textbf{Description:} A web-based dashboard shows live sensor readings, zone
+and node status, lets the user manually control irrigation, and displays
+alerts and recommendations along with the reason behind them --- not just a
+raw number or an unexplained notification.
+
+\textbf{Why it matters:} raw sensor numbers aren't actionable information,
+and an alert with no explanation gets ignored or distrusted over time --- a
+known reason people stop using systems like this.
+
+\textbf{Assumptions:}
+\begin{enumerate}[nosep]
+    \item Access is through a web browser only; no native mobile app is
+    built.
+    \item Every alert or recommendation shown includes a plain-language
+    reason, not just a raw trigger value.
+\end{enumerate}
+
+\subsection*{Core 9 --- Basic authenticated access}
+\textbf{Description:} The system requires login credentials before anyone
+can view or control it, and a node must authenticate before the
+gateway/cloud will accept its data or commands --- rather than being an open
+system anyone can access or inject messages into.
+
+\textbf{Why it matters:} a system that can open physical valves and accepts
+commands from anyone, unauthenticated, is a safety liability the moment it
+leaves a closed lab network.
+
+\textbf{Assumptions:}
+\begin{enumerate}[nosep]
+    \item ``Authentication'' here means a basic login for the dashboard.
+\end{enumerate}
+
+\subsection*{Core 10 --- Scalable-by-design architecture}
+\textbf{Description:} The system is structured so that the number of field
+nodes is a matter of how many you add, not something that requires
+redesigning the software --- the same registry-and-gateway setup that
+manages a handful of nodes is built to manage many more.
+
+\textbf{Why it matters:} many low-cost smart-irrigation demonstrations are
+single-node prototypes whose software would need a rewrite to handle more
+devices. Building this in from the start means growth later is a scaling
+question, not an architecture question.
+
+\textbf{Assumptions:}
+\begin{enumerate}[nosep]
+    \item Specific hardware and implementation choices needed to support
+    scaling (e.g., number of microcontrollers used, exact sensor set beyond
+    what the current decision engine needs) are left as design decisions to
+    be made during development, not fixed here.
+\end{enumerate}
+
+% ============================================================
+\section{Secondary Features}
+% ============================================================
+Built one at a time, in this priority order, only once every Core feature
+above is solid and verified.
+
+\subsection*{Secondary 1 --- Disease-risk alerting}
+\textbf{Description:} The system watches the temperature and humidity
+readings it's already collecting at each zone. If those conditions stay in a
+risky range for a sustained period --- published thresholds exist for both
+crops in this project, tomato (early blight) and potato (brown rot) --- it
+raises an early warning that disease conditions may be forming in that zone.
+A rule-based check against known thresholds, not image recognition or a
+diagnostic test.
+
+\textbf{Why it matters:} certain crop diseases spread under specific,
+sustained humidity/temperature conditions. Catching that risk early ---
+before any visible symptom --- gives the farmer a chance to act before it
+spreads through a whole zone.
+
+\textbf{Assumptions:}
+\begin{enumerate}[nosep]
+    \item The risk threshold for each crop comes from published research ---
+    early blight for tomato (RH $>$90\%, 25--30\textdegree C) and brown rot
+    for potato (sustained RH $\geq$85\%, a specific temperature band)
+    \cite{egyptfarmingwsn} --- not something derived in-house.
+    \item Confirmed to work for both crops in this project's scope; a third
+    crop would need its own published threshold before this could extend to
+    it.
+    \item It flags risk conditions only; it does not diagnose or confirm an
+    actual outbreak.
+\end{enumerate}
+
+\subsection*{Secondary 2 --- AI-assisted decision refinement}
+\textbf{Description:} The system includes an AI-assisted layer that can
+offer suggestions to further refine irrigation decisions over time --- for
+example, if a live weather forecast feed is integrated, suggesting a short
+delay in irrigation when rain is expected soon, to avoid wasting water. This
+layer offers suggestions on top of the core decision engine; it doesn't
+replace it.
+
+\textbf{Why it matters:} an additional AI-assisted layer lets the system
+make use of more information over time --- like weather forecasts --- beyond
+what its own sensors can tell it, without replacing the explainable core
+engine with something harder to justify.
+
+\textbf{Assumptions:}
+\begin{enumerate}[nosep]
+    \item If built, this layer is trained primarily on public datasets
+    \cite{ismn,nasapower} and fine-tuned on whatever the team collects during
+    testing --- not a season of in-house data collection first, following the
+    hybrid physics-plus-machine-learning approach described in recent
+    literature \cite{hybridml}.
+    \item This layer only offers suggestions on top of the core engine; it
+    does not make irrigation decisions independently.
+    \item The weather-forecast example above depends on integrating a live
+    external weather API --- a dependency beyond the system's own sensors.
+    \item Exact scope, training approach, and data sources are design
+    decisions to be made during development, not fixed here.
+\end{enumerate}
+
+\subsection*{Secondary 3 --- Advanced security (anomaly detection)}
+\textbf{Description:} On top of the basic login already in Core, the system
+can watch for unusual or suspicious activity --- for example, a command that
+looks like it's repeating an old message, or traffic that doesn't match a
+node's normal pattern --- and flag it, rather than just accepting anything
+that passes the basic login check.
+
+\textbf{Why it matters:} once basic access control exists, the next real
+risk is a message that looks valid but isn't. Catching unusual patterns adds
+a layer of protection beyond ``did you log in,'' which matters more once a
+system controls physical actuators.
+
+\textbf{Assumptions:}
+\begin{enumerate}[nosep]
+    \item This builds on top of Core 9's basic login --- it doesn't replace
+    it.
+    \item The exact detection method (e.g., flagging repeated/duplicate
+    commands, unusual timing) is a design decision to be made during
+    development, not fixed here.
+    \item This is a detection/alerting layer; it does not automatically shut
+    the system down on a suspected anomaly unless that's a separate decision
+    made later.
+\end{enumerate}
+
+\subsection*{Secondary 4 --- Role-based access}
+\textbf{Description:} The dashboard supports more than one type of user
+account --- for example, one role that can monitor and manually operate
+irrigation, and another that can also change crop/soil configuration or add
+new hardware. Not every logged-in user has the same level of control.
+
+\textbf{Why it matters:} a real operation often involves more than one
+person, and giving everyone identical privileges risks someone without the
+full picture accidentally changing a setting that affects the whole system.
+
+\textbf{Assumptions:}
+\begin{enumerate}[nosep]
+    \item The exact roles and what each can or can't do are a design
+    decision to be made during development, not fixed here --- the feature
+    is that roles exist, not a specific permission table.
+    \item This applies to the web dashboard only.
+\end{enumerate}
+
+\subsection*{Secondary 5 --- Sensor health and fault detection}
+\textbf{Description:} The system checks whether a sensor's readings still
+look plausible over time --- for example, a moisture reading stuck at
+exactly the same value for days, or a value that jumps in a way that isn't
+physically realistic --- and flags that sensor as possibly faulty instead of
+continuing to act on its readings as if nothing's wrong.
+
+\textbf{Why it matters:} a sensor can drift, get stuck, or disconnect over
+time, and a system that blindly trusts every reading will make bad
+irrigation decisions on bad data without anyone noticing.
+
+\textbf{Assumptions:}
+\begin{enumerate}[nosep]
+    \item The exact rules for what counts as ``implausible'' (how long
+    stuck, how big a jump) are a design decision to be made during
+    development, not fixed here.
+    \item This flags a sensor as a possible fault; it does not automatically
+    replace or recalibrate the sensor.
+\end{enumerate}
+
+\newpage
+\begin{thebibliography}{9}
+
+\bibitem{fao_x0490e} FAO Irrigation and Drainage Paper 56, \emph{Crop
+Evapotranspiration --- Guidelines for Computing Crop Water Requirements},
+\url{https://www.fao.org/4/x0490e/x0490e0e.htm}.
+
+\bibitem{icwise2013} Hassan et al., ``Web-Based Irrigation Management for Open
+Canals Using Wireless Sensor Networks,'' Benha University / Orange Labs
+Cairo, \emph{ICWISE} 2013.
+
+\bibitem{egyptfarmingwsn} Abd El-kader and Mohammad El-Basioni, ``Precision
+Farming Solution in Egypt Using the Wireless Sensor Network Technology,''
+Electronics Research Institute, Cairo, \emph{Egyptian Informatics Journal},
+2013.
+
+\bibitem{ismn} International Soil Moisture Network (ISMN),
+\url{https://ismn.earth}.
+
+\bibitem{nasapower} NASA POWER (Prediction Of Worldwide Energy Resources)
+Project, \url{https://power.larc.nasa.gov}.
+
+\bibitem{hybridml} ``An Uncertainty-Aware Hybrid Mathematical--Machine-Learning
+Model for Smart Irrigation Decision Support,'' \emph{arXiv:2609.13864}, 2026.
+
+\end{thebibliography}
+
+\end{document}

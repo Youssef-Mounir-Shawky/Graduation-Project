@@ -20,7 +20,8 @@ sudo usermod -aG spi,gpio "$USER" || true
 
 echo "== 4/4 copying gateway script to $DEST"
 mkdir -p "$DEST"
-cp "$SRC/nileguard_gateway.py" "$SRC/cloud_link.py" "$DEST/"
+cp "$SRC/nileguard_gateway.py" "$SRC/cloud_link.py" "$SRC/local_brain.py" "$SRC/local_rules.example.json" \
+   "$SRC/wifi_setup.py" "$SRC/install_wifi_setup.sh" "$SRC/nileguard-wifi-setup.service" "$DEST/"
 [ -f "$SRC/cloud_config.json" ] && cp "$SRC/cloud_config.json" "$DEST/" && chmod 600 "$DEST/cloud_config.json"
 chmod +x "$DEST/nileguard_gateway.py"
 

@@ -1,0 +1,458 @@
+<title>NileGuard System Architecture</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column of numbered diagram plates, like sheets in an engineering drawing set */
+:root{
+  --bg:#f5f8f7; --paper:#ffffff; --ink:#15302b; --muted:#5b726c; --line:#c9d8d3;
+  --nile:#127a70; --nile-soft:#dcefeb; --sun:#c27a12; --sun-soft:#f8ecd8;
+  --field:#4d7d2e; --field-soft:#e5f0dc; --cloud:#3d5fa8; --cloud-soft:#e2e9f7;
+  --app:#8a4c9e; --app-soft:#f0e4f4; --plan:#9aa9a4;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"Barlow","Segoe UI",Arial,sans-serif;
+  --mono:"JetBrains Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1a18; --paper:#15231f; --ink:#e3eeeb; --muted:#93aaa3; --line:#2c423c;
+  --nile:#4cc2b4; --nile-soft:#173a35; --sun:#e5a64a; --sun-soft:#3a2c15;
+  --field:#8cc46a; --field-soft:#22341a; --cloud:#86a6ec; --cloud-soft:#1d2840;
+  --app:#cf95e0; --app-soft:#33213a; --plan:#5f726c; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1a18; --paper:#15231f; --ink:#e3eeeb; --muted:#93aaa3; --line:#2c423c;
+  --nile:#4cc2b4; --nile-soft:#173a35; --sun:#e5a64a; --sun-soft:#3a2c15;
+  --field:#8cc46a; --field-soft:#22341a; --cloud:#86a6ec; --cloud-soft:#1d2840;
+  --app:#cf95e0; --app-soft:#33213a; --plan:#5f726c; color-scheme:dark}
+
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55}
+.wrap{max-width:1180px;margin:0 auto;padding-block:40px 64px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:flex;flex-direction:column;gap:40px}
+header{display:flex;flex-direction:column;gap:10px}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--nile)}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(36px,6vw,58px);line-height:1;margin:0;text-wrap:balance}
+h2{font-family:var(--display);font-weight:600;font-size:30px;line-height:1.1;margin:0;text-wrap:balance}
+h3{font-family:var(--display);font-weight:600;font-size:21px;margin:0}
+p{margin:0;max-width:70ch}
+.lede{font-size:18px;color:var(--muted)}
+.plate{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:24px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.plate-head{display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}
+.sheet{font-family:var(--mono);font-size:12px;color:var(--muted);border:1px solid var(--line);padding:2px 8px;border-radius:3px}
+.dia{overflow-x:auto}
+.dia svg{display:block;width:100%;min-width:760px;height:auto}
+.note{font-size:14px;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.sw{width:28px;height:0;border-top:3px solid var(--nile)}
+.sw.down{border-top:3px dashed var(--sun)}
+.sw.plan{border-top:2px dashed var(--plan)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+.card{border:1px solid var(--line);border-radius:6px;padding:18px;display:flex;flex-direction:column;gap:10px;min-width:0}
+ol.steps{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px}
+code,.mono{font-family:var(--mono);font-size:13px}
+code{background:var(--nile-soft);padding:1px 5px;border-radius:3px;word-break:break-word}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:620px;font-size:15px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.pill{display:inline-block;font-family:var(--mono);font-size:11.5px;padding:2px 8px;border-radius:20px;white-space:nowrap}
+.ok{background:var(--field-soft);color:var(--field)}
+.wip{background:var(--sun-soft);color:var(--sun)}
+.todo{background:var(--cloud-soft);color:var(--cloud)}
+
+/* SVG styling through tokens */
+svg text{font-family:var(--body);fill:var(--ink)}
+svg .t-h{font-family:var(--display);font-weight:700;font-size:21px}
+svg .t-s{font-size:13px;fill:var(--muted)}
+svg .t-m{font-family:var(--mono);font-size:11.5px;fill:var(--muted)}
+svg .t-b{font-size:14.5px;font-weight:600}
+svg .t-lbl{font-family:var(--mono);font-size:12px;font-weight:500}
+svg .zone{fill:var(--bg);stroke:var(--line);stroke-width:1.5}
+svg .f-field{fill:var(--field-soft);stroke:var(--field);stroke-width:1.5}
+svg .f-nile{fill:var(--nile-soft);stroke:var(--nile);stroke-width:1.5}
+svg .f-cloud{fill:var(--cloud-soft);stroke:var(--cloud);stroke-width:1.5}
+svg .f-app{fill:var(--app-soft);stroke:var(--app);stroke-width:1.5}
+svg .f-sun{fill:var(--sun-soft);stroke:var(--sun);stroke-width:1.5}
+svg .f-paper{fill:var(--paper);stroke:var(--line);stroke-width:1.2}
+svg .f-plan{fill:var(--paper);stroke:var(--plan);stroke-width:1.4;stroke-dasharray:5 4}
+svg .up{stroke:var(--nile);stroke-width:2.6;fill:none}
+svg .dn{stroke:var(--sun);stroke-width:2.6;fill:none;stroke-dasharray:8 5}
+svg .wire{stroke:var(--ink);stroke-width:1.8;fill:none}
+svg .pwr{stroke:#d0453a;stroke-width:2.4;fill:none}
+svg .life{stroke:var(--line);stroke-width:1.5;stroke-dasharray:4 4}
+svg .c-nile{fill:var(--nile)} svg .c-sun{fill:var(--sun)} svg .c-ink{fill:var(--ink)} svg .c-pwr{fill:#d0453a}
+svg .tx-nile{fill:var(--nile)} svg .tx-sun{fill:var(--sun)} svg .tx-field{fill:var(--field)} svg .tx-cloud{fill:var(--cloud)} svg .tx-app{fill:var(--app)}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="eyebrow">Graduation project · Ain Shams University, Faculty of Engineering · Computer Engineering &amp; AI</div>
+  <h1>NileGuard System Architecture</h1>
+  <p class="lede">A low-cost smart irrigation system. Battery-powered field nodes measure the soil and air, send readings by long-range LoRa radio to one gateway, and the gateway forwards them to the cloud. A decision engine works out when and how long each zone should be watered, the farmer sees the reasoning on a web dashboard, and the node opens the valve.</p>
+</header>
+
+<!-- ============ SHEET 1 : OVERVIEW ============ -->
+<section class="plate">
+  <div class="plate-head"><span class="sheet">Sheet 1</span><h2>The whole system on one page</h2></div>
+  <div class="dia">
+  <svg viewBox="0 0 1200 600" role="img" aria-label="Four layers: field nodes, gateway, cloud, dashboard, connected by LoRa, internet and REST API">
+    <defs>
+      <marker id="aU" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="c-nile"/></marker>
+      <marker id="aD" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="c-sun"/></marker>
+      <marker id="aI" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="c-ink"/></marker>
+    </defs>
+
+    <!-- column frames -->
+    <rect x="10" y="60" width="250" height="520" rx="8" class="zone"/>
+    <rect x="330" y="60" width="240" height="520" rx="8" class="zone"/>
+    <rect x="640" y="60" width="260" height="520" rx="8" class="zone"/>
+    <rect x="970" y="60" width="220" height="520" rx="8" class="zone"/>
+    <text x="135" y="40" text-anchor="middle" class="t-h tx-field">1 · FIELD NODES</text>
+    <text x="450" y="40" text-anchor="middle" class="t-h tx-nile">2 · GATEWAY</text>
+    <text x="770" y="40" text-anchor="middle" class="t-h tx-cloud">3 · CLOUD</text>
+    <text x="1080" y="40" text-anchor="middle" class="t-h tx-app">4 · DASHBOARD</text>
+
+    <!-- field nodes -->
+    <g>
+      <rect x="28" y="80" width="214" height="104" rx="6" class="f-field"/>
+      <text x="42" y="104" class="t-b">Node 1 · Zone A</text>
+      <text x="42" y="126" class="t-s">ESP32 + LoRa SX1278</text>
+      <text x="42" y="146" class="t-s">soil moisture · air temp/RH</text>
+      <text x="42" y="166" class="t-s">relay → solenoid valve</text>
+      <rect x="28" y="198" width="214" height="104" rx="6" class="f-field"/>
+      <text x="42" y="222" class="t-b">Node 2 · Zone A</text>
+      <text x="42" y="244" class="t-s">same hardware, own ID</text>
+      <text x="42" y="264" class="t-s">battery: 2 × 18650</text>
+      <text x="42" y="284" class="t-s">sleeps between readings</text>
+      <rect x="28" y="316" width="214" height="104" rx="6" class="f-field"/>
+      <text x="42" y="340" class="t-b">Node N · Zone B</text>
+      <text x="42" y="362" class="t-s">add nodes by config,</text>
+      <text x="42" y="382" class="t-s">no code change</text>
+      <text x="42" y="402" class="t-s">self-registers on first boot</text>
+      <!-- soil strip -->
+      <rect x="28" y="440" width="214" height="120" rx="6" class="f-paper"/>
+      <text x="42" y="464" class="t-b">In the soil</text>
+      <text x="42" y="486" class="t-s">probe in the root zone</text>
+      <text x="42" y="506" class="t-s">valve on the zone's water line</text>
+      <text x="42" y="526" class="t-s">one shared pump / supply</text>
+      <text x="42" y="546" class="t-m">crop pilot: tomato, potato</text>
+    </g>
+
+    <!-- gateway -->
+    <g>
+      <rect x="346" y="80" width="208" height="70" rx="6" class="f-nile"/>
+      <text x="360" y="106" class="t-b">Raspberry Pi Zero W</text>
+      <text x="360" y="128" class="t-s">+ SX1278 LoRa radio (SPI)</text>
+      <rect x="346" y="166" width="208" height="52" rx="5" class="f-paper"/><text x="360" y="188" class="t-b">Receive &amp; parse</text><text x="360" y="207" class="t-m">CRC check, seq-gap count</text>
+      <rect x="346" y="228" width="208" height="52" rx="5" class="f-paper"/><text x="360" y="250" class="t-b">Node registry</text><text x="360" y="269" class="t-m">id · zone · last seen</text>
+      <rect x="346" y="290" width="208" height="52" rx="5" class="f-paper"/><text x="360" y="312" class="t-b">Queue &amp; retry</text><text x="360" y="331" class="t-m">no reading is dropped</text>
+      <rect x="346" y="352" width="208" height="52" rx="5" class="f-plan"/><text x="360" y="374" class="t-b">Offline fallback rule</text><text x="360" y="393" class="t-m">irrigates if cloud is down</text>
+      <rect x="346" y="414" width="208" height="52" rx="5" class="f-plan"/><text x="360" y="436" class="t-b">Edge authentication</text><text x="360" y="455" class="t-m">rejects unknown nodes</text>
+      <rect x="346" y="476" width="208" height="84" rx="5" class="f-plan"/><text x="360" y="498" class="t-b">Provisioning relay</text><text x="360" y="517" class="t-m">new node → cloud → ID</text><text x="360" y="536" class="t-m">and zone back to node</text>
+    </g>
+
+    <!-- cloud -->
+    <g>
+      <rect x="656" y="80" width="228" height="52" rx="5" class="f-plan"/><text x="670" y="102" class="t-b">Ingestion API</text><text x="670" y="121" class="t-m">POST readings (HTTPS)</text>
+      <rect x="656" y="142" width="228" height="70" rx="5" class="f-plan"/><text x="670" y="164" class="t-b">Database</text><text x="670" y="183" class="t-m">time-series readings</text><text x="670" y="200" class="t-m">nodes · zones · users · crops</text>
+      <rect x="656" y="222" width="228" height="88" rx="5" class="f-cloud"/><text x="670" y="244" class="t-b">Decision engine</text><text x="670" y="263" class="t-m">v1: crop moisture threshold</text><text x="670" y="280" class="t-m">v2: FAO-56 ET₀/ETc balance</text><text x="670" y="297" class="t-m">→ irrigate? how long? why?</text>
+      <rect x="656" y="320" width="228" height="52" rx="5" class="f-plan"/><text x="670" y="342" class="t-b">Override arbitration</text><text x="670" y="361" class="t-m">manual always wins</text>
+      <rect x="656" y="382" width="228" height="52" rx="5" class="f-plan"/><text x="670" y="404" class="t-b">Fair water allocation</text><text x="670" y="423" class="t-m">when the pump can't serve all</text>
+      <rect x="656" y="444" width="228" height="52" rx="5" class="f-plan"/><text x="670" y="466" class="t-b">Auth &amp; provisioning</text><text x="670" y="485" class="t-m">user login · node tokens</text>
+      <rect x="656" y="506" width="228" height="54" rx="5" class="f-plan"/><text x="670" y="528" class="t-b">Smart alerts (GP2)</text><text x="670" y="547" class="t-m">disease · anomaly · sensor fault</text>
+    </g>
+
+    <!-- app -->
+    <g>
+      <rect x="986" y="80" width="188" height="300" rx="6" class="f-app"/>
+      <text x="1000" y="106" class="t-b">Web dashboard</text>
+      <text x="1000" y="136" class="t-s">• login (operator / admin)</text>
+      <text x="1000" y="162" class="t-s">• live readings per zone</text>
+      <text x="1000" y="188" class="t-s">• node online / offline</text>
+      <text x="1000" y="214" class="t-s">• open / close valve by hand</text>
+      <text x="1000" y="240" class="t-s">• recommendation + reason</text>
+      <text x="1000" y="266" class="t-s">• alerts</text>
+      <text x="1000" y="292" class="t-s">• history charts</text>
+      <text x="1000" y="330" class="t-m">"Zone 2: irrigate 25 min,</text>
+      <text x="1000" y="347" class="t-m"> moisture 18 % &lt; tomato</text>
+      <text x="1000" y="364" class="t-m"> threshold 25 %"</text>
+      <!-- farmer -->
+      <circle cx="1080" cy="440" r="18" class="f-paper"/>
+      <path d="M1046 520 Q1080 466 1114 520 Z" class="f-paper"/>
+      <text x="1080" y="550" text-anchor="middle" class="t-b">Farmer / operator</text>
+      <path d="M1080 418 L1080 390" class="wire" marker-end="url(#aI)"/>
+    </g>
+
+    <!-- external weather -->
+    <rect x="690" y="-0" width="0" height="0"/>
+
+    <!-- links field -> gateway -->
+    <path d="M244 230 L340 230" class="up" marker-end="url(#aU)"/>
+    <path d="M340 262 L246 262" class="dn" marker-end="url(#aD)"/>
+    <text x="293" y="218" text-anchor="middle" class="t-lbl tx-nile">LoRa</text>
+    <text x="293" y="284" text-anchor="middle" class="t-lbl tx-sun">433 MHz</text>
+    <!-- gateway -> cloud -->
+    <path d="M556 230 L650 230" class="up" marker-end="url(#aU)"/>
+    <path d="M650 262 L558 262" class="dn" marker-end="url(#aD)"/>
+    <text x="603" y="210" text-anchor="middle" class="t-lbl tx-nile">Wi-Fi /</text>
+    <text x="603" y="222" text-anchor="middle" class="t-lbl tx-nile">internet</text>
+    <text x="603" y="284" text-anchor="middle" class="t-lbl tx-sun">HTTPS</text>
+    <!-- cloud -> app -->
+    <path d="M886 230 L980 230" class="up" marker-end="url(#aU)"/>
+    <path d="M980 262 L888 262" class="dn" marker-end="url(#aD)"/>
+    <text x="933" y="218" text-anchor="middle" class="t-lbl tx-nile">REST</text>
+    <text x="933" y="284" text-anchor="middle" class="t-lbl tx-sun">API</text>
+  </svg>
+  </div>
+  <div class="legend">
+    <span><i class="sw"></i>Readings going up (node → dashboard)</span>
+    <span><i class="sw down"></i>Commands coming down (dashboard → valve)</span>
+    <span><i class="sw plan"></i>Dashed box: designed, not built yet</span>
+  </div>
+  <p class="note">Only the gateway needs internet. Nodes talk only to the gateway, so a field with no Wi-Fi coverage still works. Every alert and recommendation carries a plain-language reason the farmer can check.</p>
+</section>
+
+<!-- ============ SHEET 2 : FIELD NODE ============ -->
+<section class="plate">
+  <div class="plate-head"><span class="sheet">Sheet 2</span><h2>Inside one field node</h2></div>
+  <div class="dia">
+  <svg viewBox="0 0 1200 560" role="img" aria-label="Field node wiring: battery, BMS, buck converter, ESP32, sensors, LoRa, transistor, relay, valve">
+    <defs>
+      <marker id="b1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="c-ink"/></marker>
+      <marker id="b2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="c-pwr"/></marker>
+    </defs>
+    <!-- power chain -->
+    <text x="30" y="30" class="t-lbl" style="fill:#d0453a">POWER</text>
+    <rect x="30" y="44" width="190" height="80" rx="6" class="f-sun"/>
+    <text x="44" y="70" class="t-b">Battery pack</text><text x="44" y="92" class="t-s">2 × 18650 in series</text><text x="44" y="111" class="t-m">7.4 V nominal, swappable</text>
+    <rect x="270" y="44" width="170" height="80" rx="6" class="f-sun"/>
+    <text x="284" y="70" class="t-b">BMS board</text><text x="284" y="92" class="t-s">cell protection</text><text x="284" y="111" class="t-m">over/under-V, overcurrent</text>
+    <rect x="490" y="44" width="190" height="80" rx="6" class="f-sun"/>
+    <text x="504" y="70" class="t-b">Buck converter</text><text x="504" y="92" class="t-s">MP1584, set to 5.0 V</text><text x="504" y="111" class="t-m">7.4 V → 5.0 V</text>
+    <path d="M220 84 L264 84" class="pwr" marker-end="url(#b2)"/>
+    <path d="M440 84 L484 84" class="pwr" marker-end="url(#b2)"/>
+    <path d="M585 124 L585 180" class="pwr" marker-end="url(#b2)"/>
+    <text x="596" y="160" class="t-lbl" style="fill:#d0453a">5 V → VIN</text>
+
+    <!-- ESP32 -->
+    <rect x="460" y="186" width="250" height="250" rx="8" class="f-nile"/>
+    <text x="585" y="222" text-anchor="middle" class="t-h">ESP32 DevKit</text>
+    <text x="585" y="244" text-anchor="middle" class="t-s">30-pin · Wi-Fi off · deep sleep</text>
+    <text x="478" y="282" class="t-m">GPIO4   ← DHT22 data</text>
+    <text x="478" y="302" class="t-m">GPIO34  ← soil AO (ADC1)</text>
+    <text x="478" y="330" class="t-m">GPIO18 SCK · 19 MISO · 23 MOSI</text>
+    <text x="478" y="350" class="t-m">GPIO5 NSS · 21 RST · 17 DIO0</text>
+    <text x="478" y="378" class="t-m">GPIO22  → transistor → relay</text>
+    <text x="478" y="410" class="t-m">firmware: read → send → listen</text>
+    <text x="478" y="426" class="t-m">→ actuate → ack → sleep</text>
+
+    <!-- sensors -->
+    <text x="30" y="200" class="t-lbl tx-field">SENSING</text>
+    <rect x="30" y="214" width="290" height="90" rx="6" class="f-field"/>
+    <text x="44" y="240" class="t-b">DHT22</text><text x="44" y="262" class="t-s">air temperature + humidity</text><text x="44" y="282" class="t-m">for ET and disease-risk rules</text>
+    <rect x="30" y="324" width="290" height="110" rx="6" class="f-field"/>
+    <text x="44" y="350" class="t-b">Soil moisture probe</text><text x="44" y="372" class="t-s">analog output, 0–4095 raw</text><text x="44" y="392" class="t-m">calibrated dry/wet per unit</text><text x="44" y="410" class="t-m">resistive now → capacitive planned</text>
+    <path d="M320 260 L454 280" class="wire" marker-end="url(#b1)"/>
+    <path d="M320 378 L454 300" class="wire" marker-end="url(#b1)"/>
+
+    <!-- LoRa -->
+    <text x="800" y="200" class="t-lbl tx-nile">RADIO</text>
+    <rect x="800" y="214" width="250" height="110" rx="6" class="f-nile"/>
+    <text x="814" y="240" class="t-b">LoRa module SX1278</text><text x="814" y="262" class="t-s">433 MHz · CRC on</text><text x="814" y="282" class="t-m">range: kilometres,</text><text x="814" y="300" class="t-m">milliwatts while sending</text>
+    <path d="M712 340 L760 340 L760 270 L794 270" class="wire" marker-end="url(#b1)"/>
+    <path d="M794 290 L770 290" class="wire"/>
+    <text x="728" y="332" class="t-lbl">SPI</text>
+    <!-- antenna -->
+    <path d="M1050 240 L1100 240 L1100 170" class="wire"/>
+    <path d="M1086 170 L1114 170 M1090 160 L1110 160 M1094 150 L1106 150" class="wire"/>
+    <text x="1120" y="166" class="t-m">antenna</text>
+    <text x="1060" y="300" class="t-lbl tx-nile">→ gateway</text>
+
+    <!-- actuation -->
+    <text x="760" y="390" class="t-lbl tx-sun">ACTUATION</text>
+    <rect x="760" y="404" width="130" height="80" rx="6" class="f-paper"/>
+    <text x="774" y="430" class="t-b">NPN transistor</text><text x="774" y="452" class="t-m">drives relay coil</text><text x="774" y="468" class="t-m">from a 3.3 V pin</text>
+    <rect x="920" y="404" width="110" height="80" rx="6" class="f-paper"/>
+    <text x="934" y="430" class="t-b">Relay</text><text x="934" y="452" class="t-m">switches the</text><text x="934" y="468" class="t-m">valve power</text>
+    <rect x="1060" y="404" width="120" height="80" rx="6" class="f-sun"/>
+    <text x="1074" y="430" class="t-b">Solenoid valve</text><text x="1074" y="452" class="t-m">needs ~2 m head</text><text x="1074" y="468" class="t-m">own power supply</text>
+    <path d="M712 378 L740 378 L740 444 L754 444" class="wire" marker-end="url(#b1)"/>
+    <path d="M890 444 L914 444" class="wire" marker-end="url(#b1)"/>
+    <path d="M1030 444 L1054 444" class="wire" marker-end="url(#b1)"/>
+    <!-- water -->
+    <path d="M1120 484 L1120 530" stroke="var(--cloud)" stroke-width="5" fill="none"/>
+    <text x="1110" y="524" text-anchor="end" class="t-m">water to zone</text>
+
+    <text x="30" y="500" class="t-s">Enclosure: weatherproof box or PVC pipe with end caps; probe cable runs down into the root zone.</text>
+    <text x="30" y="522" class="t-s">Safety: valve auto-closes after the commanded duration, even if the gateway goes silent.</text>
+  </svg>
+  </div>
+</section>
+
+<!-- ============ SHEET 3 : MESSAGE FLOW ============ -->
+<section class="plate">
+  <div class="plate-head"><span class="sheet">Sheet 3</span><h2>One irrigation cycle, message by message</h2></div>
+  <div class="dia">
+  <svg viewBox="0 0 1200 620" role="img" aria-label="Sequence diagram of readings going up and a valve command coming down with acknowledgement">
+    <defs>
+      <marker id="s1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="c-nile"/></marker>
+      <marker id="s2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="c-sun"/></marker>
+    </defs>
+    <rect x="60" y="14" width="160" height="40" rx="5" class="f-field"/><text x="140" y="40" text-anchor="middle" class="t-b">Field node</text>
+    <rect x="380" y="14" width="160" height="40" rx="5" class="f-nile"/><text x="460" y="40" text-anchor="middle" class="t-b">Gateway</text>
+    <rect x="700" y="14" width="160" height="40" rx="5" class="f-cloud"/><text x="780" y="40" text-anchor="middle" class="t-b">Cloud</text>
+    <rect x="1000" y="14" width="160" height="40" rx="5" class="f-app"/><text x="1080" y="40" text-anchor="middle" class="t-b">Dashboard</text>
+    <path d="M140 54 V600" class="life"/><path d="M460 54 V600" class="life"/><path d="M780 54 V600" class="life"/><path d="M1080 54 V600" class="life"/>
+
+    <!-- 1 -->
+    <text x="150" y="92" class="t-m">① wake, read sensors</text>
+    <path d="M140 112 H454" class="up" marker-end="url(#s1)"/>
+    <text x="150" y="132" class="t-m">node_id, zone, moisture, temp,</text>
+    <text x="150" y="148" class="t-m">humidity, battery_mv, seq</text>
+    <!-- 2 -->
+    <path d="M460 176 H774" class="up" marker-end="url(#s1)"/>
+    <text x="470" y="166" class="t-m">② + gateway_id, received_at</text>
+    <!-- 3 -->
+    <rect x="700" y="196" width="160" height="58" rx="5" class="f-cloud"/>
+    <text x="780" y="220" text-anchor="middle" class="t-b">③ decide</text>
+    <text x="780" y="240" text-anchor="middle" class="t-m">store, run engine</text>
+    <!-- 4 -->
+    <path d="M780 286 H1074" class="up" marker-end="url(#s1)"/>
+    <text x="790" y="276" class="t-m">④ live reading + recommendation</text>
+    <text x="790" y="304" class="t-m">"irrigate Zone A 1 min: 18 % &lt; 25 %"</text>
+    <!-- 5 -->
+    <text x="1090" y="340" class="t-m">⑤ farmer clicks</text>
+    <text x="1090" y="356" class="t-m">Open (or auto)</text>
+    <path d="M1080 372 H786" class="dn" marker-end="url(#s2)"/>
+    <text x="800" y="364" class="t-m">manual beats automatic</text>
+    <!-- 6 -->
+    <path d="M780 420 H466" class="dn" marker-end="url(#s2)"/>
+    <text x="480" y="410" class="t-m">⑥ valve command for node 1</text>
+    <!-- 7 -->
+    <path d="M460 468 H146" class="dn" marker-end="url(#s2)"/>
+    <text x="160" y="458" class="t-m">⑦ cmd=valve,node_id=1,state=1,dur=60,cid=7</text>
+    <!-- 8 -->
+    <text x="150" y="498" class="t-m">⑧ relay on, valve opens</text>
+    <path d="M140 528 H454" class="up" marker-end="url(#s1)"/>
+    <text x="150" y="548" class="t-m">ack=7,node_id=1,valve=1  (state really reached)</text>
+    <!-- 9 -->
+    <path d="M460 580 H1074" class="up" marker-end="url(#s1)"/>
+    <text x="600" y="570" class="t-m">⑨ confirmed valve state shown on the dashboard</text>
+  </svg>
+  </div>
+  <p class="note">The node reports the state the valve actually reached, not the state it was asked for, so a stuck valve shows up as a mismatch. Packets carry a sequence number, so the gateway can count lost messages. The command and acknowledgement strings above are the format running in today's firmware.</p>
+</section>
+
+<!-- ============ SHEET 4 : DECISION ENGINE ============ -->
+<section class="plate">
+  <div class="plate-head"><span class="sheet">Sheet 4</span><h2>How the system decides to irrigate</h2></div>
+  <div class="dia">
+  <svg viewBox="0 0 1200 380" role="img" aria-label="Decision engine inputs and outputs">
+    <defs><marker id="d1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="c-ink"/></marker></defs>
+    <text x="30" y="30" class="t-lbl tx-field">MEASURED BY NODES</text>
+    <rect x="30" y="44" width="300" height="46" rx="5" class="f-field"/><text x="46" y="73" class="t-b">Soil moisture (%)</text>
+    <rect x="30" y="100" width="300" height="46" rx="5" class="f-field"/><text x="46" y="129" class="t-b">Air temperature &amp; humidity</text>
+    <text x="30" y="186" class="t-lbl tx-cloud">CONFIGURED PER ZONE</text>
+    <rect x="30" y="200" width="300" height="46" rx="5" class="f-paper"/><text x="46" y="229" class="t-b">Crop type &amp; planting date → growth stage</text>
+    <rect x="30" y="256" width="300" height="46" rx="5" class="f-paper"/><text x="46" y="285" class="t-b">Soil type (clay / loam / sand)</text>
+    <rect x="30" y="312" width="300" height="46" rx="5" class="f-plan"/><text x="46" y="341" class="t-b">Weather / forecast (ET₀, rain)</text>
+
+    <rect x="440" y="90" width="330" height="220" rx="8" class="f-cloud"/>
+    <text x="605" y="126" text-anchor="middle" class="t-h">Decision engine</text>
+    <text x="462" y="164" class="t-b">Stage 1 (GP1)</text>
+    <text x="462" y="184" class="t-s">moisture below the crop's threshold?</text>
+    <text x="462" y="222" class="t-b">Stage 2 (GP2)</text>
+    <text x="462" y="242" class="t-s">FAO-56 water balance: ET₀ × Kc</text>
+    <text x="462" y="262" class="t-s">by growth stage, soil water held</text>
+    <text x="462" y="290" class="t-m">manual override always wins</text>
+    <path d="M330 67 L434 150" class="wire" marker-end="url(#d1)"/>
+    <path d="M330 123 L434 170" class="wire" marker-end="url(#d1)"/>
+    <path d="M330 223 L434 200" class="wire" marker-end="url(#d1)"/>
+    <path d="M330 279 L434 230" class="wire" marker-end="url(#d1)"/>
+    <path d="M330 335 L434 260" class="wire" marker-end="url(#d1)"/>
+
+    <text x="880" y="70" class="t-lbl tx-app">OUTPUT</text>
+    <rect x="880" y="84" width="290" height="46" rx="5" class="f-app"/><text x="896" y="113" class="t-b">Irrigate now? (yes / no)</text>
+    <rect x="880" y="140" width="290" height="46" rx="5" class="f-app"/><text x="896" y="169" class="t-b">For how long (minutes)</text>
+    <rect x="880" y="196" width="290" height="46" rx="5" class="f-app"/><text x="896" y="225" class="t-b">Which zone first (shortage)</text>
+    <rect x="880" y="252" width="290" height="46" rx="5" class="f-app"/><text x="896" y="281" class="t-b">Reason in plain language</text>
+    <path d="M770 200 L874 107" class="wire" marker-end="url(#d1)"/>
+    <path d="M770 200 L874 163" class="wire" marker-end="url(#d1)"/>
+    <path d="M770 200 L874 219" class="wire" marker-end="url(#d1)"/>
+    <path d="M770 200 L874 275" class="wire" marker-end="url(#d1)"/>
+  </svg>
+  </div>
+</section>
+
+<!-- ============ SHEET 5 : RESILIENCE + PROVISIONING ============ -->
+<section class="plate">
+  <div class="plate-head"><span class="sheet">Sheet 5</span><h2>When things go wrong, and when a node is added</h2></div>
+  <div class="grid2">
+    <div class="card">
+      <h3>The internet drops</h3>
+      <ol class="steps">
+        <li>The gateway checks the cloud link continuously.</li>
+        <li>If it fails, the gateway switches to a simple local rule: below X % moisture, open the valve.</li>
+        <li>Readings are queued on the gateway, nothing is lost.</li>
+        <li>When the link returns, the gateway uploads the queue and hands control back to the cloud.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3>A new node is switched on</h3>
+      <ol class="steps">
+        <li>The node has no saved ID, so it broadcasts a join request.</li>
+        <li>The gateway relays it to the cloud.</li>
+        <li>The cloud assigns a unique ID and zone and issues an auth token.</li>
+        <li>The node saves them to flash, so they survive reboots and battery swaps.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3>A battery is pulled mid-message</h3>
+      <p>The node keeps its ID, zone and sequence number safe in flash and resumes cleanly on the next boot. Batteries are swappable in the field.</p>
+    </div>
+    <div class="card">
+      <h3>Someone sends fake data</h3>
+      <p>The gateway rejects packets from node IDs it was not told to trust. The cloud flags replayed or physically impossible readings, and flags sensors that are stuck or jumping.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SHEET 6 : STATUS ============ -->
+<section class="plate">
+  <div class="plate-head"><span class="sheet">Sheet 6</span><h2>Where we are now</h2></div>
+  <div class="tbl">
+  <table>
+    <thead><tr><th>Part</th><th>What it does</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>Field node sensors</td><td>DHT22 and soil probe read and calibrated on the bench</td><td><span class="pill ok">working</span></td></tr>
+      <tr><td>Node LoRa link</td><td>Sends a reading every 10 s with CRC; receives valve commands and replies with an ack</td><td><span class="pill ok">working</span></td></tr>
+      <tr><td>Valve control</td><td>Relay driven through a transistor; auto-close safety timer</td><td><span class="pill ok">working on bench</span></td></tr>
+      <tr><td>Battery power</td><td>2S 18650 + BMS runs the node; buck converter to a clean 5 V</td><td><span class="pill wip">in progress</span></td></tr>
+      <tr><td>Gateway</td><td>Pi Zero W receiver, CSV log, lost-packet counter, manual on/off commands</td><td><span class="pill wip">software written, Pi bring-up</span></td></tr>
+      <tr><td>Cloud backend</td><td>Ingestion, database, decision engine, overrides, auth</td><td><span class="pill todo">planned</span></td></tr>
+      <tr><td>Web dashboard</td><td>Login, live readings, valve control, recommendations with reasons</td><td><span class="pill todo">planned</span></td></tr>
+      <tr><td>GP2 extras</td><td>FAO-56 model, fair allocation, disease and anomaly alerts, forecast</td><td><span class="pill todo">GP2</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<!-- ============ SHEET 7 : BOM ============ -->
+<section class="plate">
+  <div class="plate-head"><span class="sheet">Sheet 7</span><h2>Parts list per node and gateway</h2></div>
+  <div class="tbl">
+  <table>
+    <thead><tr><th>Part</th><th>Role</th><th>Why this one</th></tr></thead>
+    <tbody>
+      <tr><td>ESP32 DevKit (30-pin)</td><td>Node microcontroller</td><td>Cheap, deep-sleep capable, enough ADC and SPI pins</td></tr>
+      <tr><td>SX1278 LoRa, 433 MHz</td><td>Node and gateway radio</td><td>Kilometre range on milliwatts; no Wi-Fi needed in the field</td></tr>
+      <tr><td>Soil moisture probe</td><td>Root-zone water content</td><td>Resistive for bench work; capacitive planned because it does not corrode</td></tr>
+      <tr><td>DHT22</td><td>Air temperature and humidity</td><td>Feeds evapotranspiration and disease-risk rules</td></tr>
+      <tr><td>Relay + NPN transistor</td><td>Switches the valve</td><td>A 3.3 V pin cannot drive the relay coil directly</td></tr>
+      <tr><td>Solenoid valve</td><td>Opens the zone's water line</td><td>Pressure-operated, needs about 2 m of water head</td></tr>
+      <tr><td>2 × 18650, BMS, MP1584 buck</td><td>Node power</td><td>Swappable cells, cell protection, stable 5 V to the board</td></tr>
+      <tr><td>Raspberry Pi Zero W</td><td>Gateway computer</td><td>Low power, Wi-Fi built in, runs Linux and Python</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+</div>

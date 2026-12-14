@@ -1,0 +1,12 @@
+{
+  "_readme": "Copy to local_rules.json next to nileguard_gateway.py to use. Keep enabled=false until the soil sensor is calibrated (N3, guide Stage 6) - the % values below only mean something after that. A node only follows this rule after you press 'Switch to automatic' on the web page; any manual ON/OFF switches it back to manual. Restart the gateway after editing.",
+  "enabled": false,
+  "nodes": {
+    "1": {
+      "on_below_pct": 30,
+      "off_above_pct": 45,
+      "max_on_s": 600,
+      "min_off_s": 900
+    }
+  }
+}

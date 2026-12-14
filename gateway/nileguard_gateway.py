@@ -302,7 +302,7 @@ def parse(text):
 
 
 CSV_FIELDS = ["time", "node_id", "zone", "moisture", "moist_pct", "temp", "humidity",
-              "valve", "seq", "boots", "rst", "up", "bo", "wdt", "rssi", "snr", "lost_before_this"]
+              "battery_mv", "valve", "seq", "boots", "rst", "up", "bo", "wdt", "txto", "rssi", "snr", "lost_before_this"]
 
 
 def prepare_csv():
@@ -328,6 +328,8 @@ def log_csv(row):
 
 
 CLOUD = None          # cloud_link.CloudLink when cloud_config.json exists
+REG = None            # local_brain.Registry  (G6: nodes remembered across restarts)
+RULE = None           # local_brain.LocalRule (G8: local irrigation rule, off unless configured)
 
 
 def forward_to_cloud(reading):
@@ -381,6 +383,8 @@ class State:
                 d["ago"] = round(time.time() - n["last_seen"]) if "last_seen" in n else None
                 if n.get("relay_on_until") and n.get("valve") == "1":
                     d["auto_off_in"] = max(0, round(n["relay_on_until"] - time.time()))
+                d.setdefault("mode", "manual")
+                d["rule"] = RULE.status(n["node_id"]) if RULE else ""
                 nodes.append(d)
             return {
                 "now": now(), "started": self.started, "stats": dict(self.stats),
@@ -467,7 +471,7 @@ async function cmd(node,action,arg){
   if(!r.ok) alert(await r.text()); refresh();
 }
 function nodeCard(n){
-  const on=n.valve==='1', stale=n.ago!==null&&n.ago>30;
+  const on=n.valve==='1', stale=n.ago!==null&&n.ago>60;
   const d=durs[n.node_id]??60;
   return `<div class="card"><div class="row" style="justify-content:space-between">
    <h2 style="margin:0">Node ${esc(n.node_id)} &middot; zone ${esc(n.zone||'?')}</h2>
@@ -476,6 +480,7 @@ function nodeCard(n){
    <div class="tile"><div class="k">Temperature</div><div class="v">${num(n.temp)}<span class="u"> &deg;C</span></div></div>
    <div class="tile"><div class="k">Humidity</div><div class="v">${num(n.humidity)}<span class="u"> %RH</span></div></div>
    <div class="tile"><div class="k">Soil moisture</div><div class="v">${n.moist_pct??'--'}<span class="u"> % (raw ${esc(n.moisture??'--')})</span></div></div>
+   <div class="tile"><div class="k">Battery</div><div class="v ${(+n.battery_mv>0&&+n.battery_mv<6600)?'bad':((+n.battery_mv>0&&+n.battery_mv<7000)?'warn':'')}">${(+n.battery_mv>0)?(n.battery_mv/1000).toFixed(2):'--'}<span class="u"> ${(+n.battery_mv>0)?'V (2S pack)':'not measured'}</span></div></div>
    <div class="tile"><div class="k">Signal</div><div class="v">${esc(n.rssi??'--')}<span class="u"> dBm, SNR ${esc(n.snr??'--')}</span></div></div>
   </div>
   <div class="relay"><span class="pill ${on?'on':''}">RELAY ${on?'ON':'OFF'}</span>
@@ -486,11 +491,16 @@ function nodeCard(n){
     <button class="off" onclick="cmd('${n.node_id}','off')">Turn OFF</button>
     <button onclick="cmd('${n.node_id}','read')">Read now</button>
     <button onclick="cmd('${n.node_id}','ping')">Ping</button></span></div>
+  <div class="relay"><span class="pill ${n.mode==='automatic'?'on':''}">${n.mode==='automatic'?'AUTOMATIC':'MANUAL'}</span>
+   ${n.mode==='automatic'?`<button onclick="cmd('${n.node_id}','manual')">Switch to manual</button>`
+     :`<button onclick="cmd('${n.node_id}','auto')">Switch to automatic</button>`}
+   <span class="meta" style="margin:0">${esc(n.rule??'')}${n.mode==='automatic'?' &middot; any ON/OFF press switches back to manual':''}</span></div>
   <div class="meta">packet #${esc(n.seq??'--')} &middot; boot #${esc(n.boots??'?')}
    (last start: <span class="${n.rst==='BROWNOUT'?'bad':''}">${esc(n.rst??'?')}</span>) &middot; up ${esc(n.up??'?')} s
    &middot; lost ${n.lost??0} &middot; reboots seen ${n.reboots??0}<br>
    lifetime: <span class="${(+n.bo||0)>0?'bad':''}">brownouts ${esc(n.bo??'?')}</span> &middot;
-   <span class="${(+n.wdt||0)>0?'warn':''}">freezes (watchdog) ${esc(n.wdt??'?')}</span></div></div>`;
+   <span class="${(+n.wdt||0)>0?'warn':''}">freezes (watchdog) ${esc(n.wdt??'?')}</span> &middot;
+   <span class="${(+n.txto||0)>0?'warn':''}">radio resets since boot ${esc(n.txto??'-')}</span></div></div>`;
 }
 async function refresh(){
   let s; try{ s=await (await fetch('/api/state')).json(); }catch(e){ $('#sub').textContent='gateway not reachable - is the script running?'; return; }
@@ -543,7 +553,7 @@ class WebHandler(BaseHTTPRequestHandler):
             arg = str(arg) if arg is not None else None
         except Exception:
             return self._send(400, "bad request", "text/plain")
-        if action not in ("on", "off", "read", "ping", "mode") or not node.isdigit():
+        if action not in ("on", "off", "read", "ping", "mode", "auto", "manual") or not node.isdigit():
             return self._send(400, "unknown action", "text/plain")
         STATE.commands.put((action, node, arg, "web"))
         self._send(200, '{"queued":true}')
@@ -599,6 +609,8 @@ def handle_packet(text, rssi, snr, send):
             S.event(f"ACK #{f['ack']}: node {node} relay is now {'ON (valve OPEN)' if on else 'OFF (valve CLOSED)'}", "ok")
             with S.lock:                               # update the page right away, not at next reading
                 n = S.node(node)
+                if n.get("valve") == "1" and not on and RULE:
+                    RULE.valve_closed(node)
                 n["valve"] = f["valve"]
                 n["relay_changed_at"] = time.time()
                 if on and S.pending and "dur=" in S.pending["msg"]:
@@ -636,18 +648,30 @@ def handle_packet(text, rssi, snr, send):
         relay = "ON" if f.get("valve") == "1" else "OFF"
         S.event(f"READING node {node} #{seq}: {f.get('temp')} C, {f.get('humidity')} %RH, "
                 f"soil {f.get('moist_pct', '?')}% (raw {f.get('moisture')}), relay {relay}, "
-                f"RSSI {rssi} {' '.join(notes)}", "warn" if notes else "info")
+                + (f"batt {int(f['battery_mv']) / 1000:.2f} V, " if str(f.get('battery_mv', '-1')).lstrip('-').isdigit() and int(f.get('battery_mv', '-1')) > 0 else "")
+                + (f"RADIO RESETS {f['txto']}, " if str(f.get('txto', '0')) not in ('0', '') else "")
+                + f"RSSI {rssi} {' '.join(notes)}", "warn" if notes else "info")
         row = dict(f, time=now(), rssi=rssi, snr=snr, lost_before_this=lost)
         with S.lock:
+            closed = n.get("valve") == "1" and f.get("valve") == "0"
             if n.get("valve") != f.get("valve"):
                 n["relay_changed_at"] = time.time()
             if f.get("valve") != "1":
                 n.pop("relay_on_until", None)
+            was_silent = n.pop("silent_warned", False)
             n.update(f)
             n.update(rssi=rssi, snr=snr, last_seen=time.time(), lost=n.get("lost", 0) + lost)
             S.readings.append(row)
+        if was_silent:
+            S.event(f"node {node} is talking again", "ok")
         log_csv(row)
         forward_to_cloud(row)
+        if REG:
+            REG.seen(node, f, rssi)
+        if RULE:
+            if closed:
+                RULE.valve_closed(node)
+            RULE.on_reading(node, f)
         p = S.pending
         if p and p["msg"].startswith("cmd=read,") and parse(p["msg"]).get("node_id") == node:
             S.pending = None
@@ -655,8 +679,23 @@ def handle_packet(text, rssi, snr, send):
         S.event(f"(unrecognised packet from node {node})", "warn")
 
 
+def check_silent_nodes():
+    """G6/G9 input: warn once when a known node stops talking."""
+    import local_brain
+    t = time.time()
+    with STATE.lock:
+        quiet = [(nid, n) for nid, n in STATE.nodes.items()
+                 if n.get("last_seen") and not n.get("silent_warned")
+                 and t - n["last_seen"] > local_brain.SILENT_AFTER_S]
+        for _, n in quiet:
+            n["silent_warned"] = True
+    for nid, n in quiet:
+        STATE.event(f"!! node {nid} SILENT for {t - n['last_seen']:.0f} s (powered off, out of range, "
+                    f"or frozen?)", "bad")
+
+
 def main():
-    global DATA_DIR, CSV_PATH, RAW_LOG, CLOUD
+    global DATA_DIR, CSV_PATH, RAW_LOG, CLOUD, REG, RULE
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true", help="only test SPI wiring, then exit")
     ap.add_argument("--port", type=int, default=WEB_PORT, help="web page port (default 8080)")
@@ -667,6 +706,8 @@ def main():
     ap.add_argument("--cloud-config", default=str(Path(__file__).with_name("cloud_config.json")),
                     help="cloud settings file (missing = cloud upload off)")
     ap.add_argument("--data-dir", default=str(DATA_DIR), help="where CSV/log/outbox go")
+    ap.add_argument("--rules", default=str(Path(__file__).with_name("local_rules.json")),
+                    help="local irrigation rule file (missing = local rule off)")
     args = ap.parse_args()
 
     DATA_DIR = Path(args.data_dir)
@@ -700,6 +741,27 @@ def main():
         CLOUD.start()
     else:
         print("Cloud upload OFF (no cloud_config.json) - local CSV + web page only")
+
+    import local_brain
+    REG = local_brain.Registry(DATA_DIR / "registry.db")
+    with STATE.lock:                                   # nodes known from earlier runs show up at once
+        for r in REG.all():
+            n = STATE.node(r["node_id"])
+            n.update({k: str(v) for k, v in r.items() if k in ("zone", "battery_mv", "boots") and v is not None})
+            n["mode"] = r["mode"]
+            if r["last_seen"]:
+                n["last_seen"] = r["last_seen"]
+                n["silent_warned"] = True              # don't shout about nodes that were off while we were
+    try:
+        rules = local_brain.load_rules(args.rules)
+    except Exception as e:
+        print(f"!! local_rules.json problem ({e}) - local rule OFF")
+        rules = {"enabled": False, "nodes": {}, "_why": "local_rules.json has an error"}
+    RULE = local_brain.LocalRule(rules, REG, lambda a, nd, arg: STATE.commands.put((a, nd, arg, "auto")),
+                                 STATE.event, lambda: bool(CLOUD and CLOUD.cfg.get("valve_sync")))
+    print(f"Node registry: {len(REG.all())} known node(s). "
+          + ("Local rule ON for nodes " + ", ".join(rules["nodes"]) if rules.get("enabled")
+             else "Local rule OFF (" + rules.get("_why", "enabled=false") + ")"))
     print(f"Logging to {CSV_PATH}")
     if not args.no_web:
         start_web(args.port)
@@ -716,17 +778,34 @@ def main():
 
     def issue(action, node, arg, source):
         nonlocal cid
+        if action in ("auto", "manual"):               # control mode: no radio involved
+            mode = "automatic" if action == "auto" else "manual"
+            REG.set_mode(node, mode)
+            with S.lock:
+                S.node(node)["mode"] = mode
+            S.event(f"node {node} -> {mode.upper()} mode ({source})" +
+                    ("" if mode == "manual" else f" - {RULE.status(node)}"), "ok")
+            return
+        if action in ("on", "off") and source in ("web", "keyboard") and REG.mode(node) == "automatic":
+            REG.set_mode(node, "manual")               # manual always wins over the local rule
+            with S.lock:
+                S.node(node)["mode"] = "manual"
+            S.event(f"manual {action.upper()} pressed: node {node} back to MANUAL mode")
         cid += 1
         msg, err = build_cmd(action, node, arg, cid)
         if err:
             print(err)
             return
-        if source in ("web", "cloud"):
+        if source in ("web", "cloud", "auto"):
             S.event(f"({source} asked: {action} node {node}{' ' + arg if arg else ''})")
         send(msg)
         S.pending = {"cid": cid, "msg": msg, "tries": 1, "sent_at": time.time()}
 
+    last_silence_check = 0
     while True:
+        if time.time() - last_silence_check > 5:
+            last_silence_check = time.time()
+            check_silent_nodes()
         # ---------- receive ----------
         pkt = radio.poll()
         if pkt:
@@ -779,7 +858,7 @@ def main():
                 st = S.stats
                 print(f"   totals: received {st['rx']}, sent {st['sent']}, lost {st['lost']}, "
                       f"corrupted {st['crc_bad']}")
-            elif parts[0] in ("on", "off", "read", "ping", "mode"):
+            elif parts[0] in ("on", "off", "read", "ping", "mode", "auto", "manual"):
                 issue(parts[0], node, arg, "keyboard")
             else:
                 print("Unknown command - type help")
@@ -800,6 +879,8 @@ HELP = """
   read 1        ask node 1 for a reading right now
   ping 1        link test: node blinks its blue LED 3x and answers PONG
   mode 1 <n>    only for the AllInOne sketch (Battery_PiTest always obeys)
+  auto 1        node 1 -> AUTOMATIC: local rule (local_rules.json) may open/close it
+  manual 1      node 1 -> MANUAL (default; any on/off also switches back to manual)
   stats         packet counters          help   this list        quit
   Same controls on the web page:  http://nileguard-gw.local:8080
 ----------------------------------------------------------------------

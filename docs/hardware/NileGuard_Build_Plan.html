@@ -1,0 +1,881 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NileGuard Build Plan</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  :root{
+    color-scheme: light dark;
+    --bg: #EEF1EA;
+    --surface: #F8F9F4;
+    --surface-2: #FFFFFF;
+    --ink: #16241F;
+    --ink-muted: #51645C;
+    --ink-faint: #7C8E85;
+    --rule: #D4DBCD;
+    --rule-strong: #B7C2AD;
+
+    --node: #9C6B46;
+    --node-soft: #EFE2D3;
+    --gateway: #3E6B8A;
+    --gateway-soft: #DEE8EE;
+    --cloud: #146B66;
+    --cloud-soft: #D9E9E5;
+    --app: #AD7E22;
+    --app-soft: #F1E5C9;
+
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg: #0F1917;
+      --surface: #16221F;
+      --surface-2: #1B2926;
+      --ink: #E7EEE9;
+      --ink-muted: #9FB3AA;
+      --ink-faint: #71847B;
+      --rule: #2A3833;
+      --rule-strong: #3B4A44;
+
+      --node: #D29A6B;
+      --node-soft: #3A2E21;
+      --gateway: #8FB6D4;
+      --gateway-soft: #203240;
+      --cloud: #5BC1B8;
+      --cloud-soft: #17322E;
+      --app: #E3B65C;
+      --app-soft: #3A3018;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg: #0F1917;
+    --surface: #16221F;
+    --surface-2: #1B2926;
+    --ink: #E7EEE9;
+    --ink-muted: #9FB3AA;
+    --ink-faint: #71847B;
+    --rule: #2A3833;
+    --rule-strong: #3B4A44;
+
+    --node: #D29A6B;
+    --node-soft: #3A2E21;
+    --gateway: #8FB6D4;
+    --gateway-soft: #203240;
+    --cloud: #5BC1B8;
+    --cloud-soft: #17322E;
+    --app: #E3B65C;
+    --app-soft: #3A3018;
+  }
+
+  *{ box-sizing: border-box; }
+  html, body{ margin:0; }
+  body{
+    background: var(--bg);
+    color: var(--ink);
+    font-family: Spectral, Georgia, "Times New Roman", serif;
+    font-size: 16px;
+    line-height: 1.55;
+    padding-inline: 20px;
+    padding-block: 28px 64px;
+  }
+  ::selection{ background: var(--cloud-soft); color: var(--ink); }
+
+  .mono{ font-family: "IBM Plex Mono", SFMono-Regular, Consolas, monospace; }
+
+  a{ color: var(--cloud); text-decoration-thickness: 1px; }
+
+  .wrap{ max-width: 960px; margin-inline: auto; }
+
+  header.masthead{
+    border-bottom: 1px solid var(--rule-strong);
+    padding-bottom: 22px;
+    margin-bottom: 28px;
+  }
+  .eyebrow{
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin: 0 0 10px;
+  }
+  h1{
+    font-size: clamp(1.9rem, 4vw, 2.6rem);
+    font-weight: 700;
+    margin: 0 0 6px;
+    text-wrap: balance;
+    letter-spacing: -0.01em;
+  }
+  .subtitle{
+    font-size: 1.05rem;
+    color: var(--ink-muted);
+    margin: 0 0 16px;
+    max-width: 66ch;
+  }
+  .meta-row{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.78rem;
+    color: var(--ink-muted);
+  }
+  .meta-row span{
+    border: 1px solid var(--rule-strong);
+    border-radius: 3px;
+    padding: 3px 8px;
+    background: var(--surface);
+  }
+
+  nav.jumpbar{
+    position: sticky;
+    top: env(safe-area-inset-top, 0px);
+    z-index: 5;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    background: var(--bg);
+    padding-block: 10px;
+    margin-bottom: 30px;
+    border-bottom: 1px solid var(--rule);
+  }
+  nav.jumpbar a{
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.74rem;
+    text-decoration: none;
+    color: var(--ink);
+    border: 1px solid var(--rule-strong);
+    border-radius: 999px;
+    padding: 5px 12px;
+    background: var(--surface);
+    white-space: nowrap;
+  }
+  nav.jumpbar a:hover, nav.jumpbar a:focus-visible{ border-color: var(--cloud); color: var(--cloud); }
+  nav.jumpbar a:focus-visible{ outline: 2px solid var(--cloud); outline-offset: 2px; }
+
+  section{ margin-bottom: 46px; }
+  h2{
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin: 0 0 6px;
+    text-wrap: balance;
+  }
+  .section-intro{
+    color: var(--ink-muted);
+    max-width: 68ch;
+    margin: 0 0 20px;
+  }
+
+  /* ---- contracts panel ---- */
+  .panel{
+    background: var(--surface);
+    border: 1px solid var(--rule-strong);
+    border-radius: 6px;
+    padding: 20px 22px;
+  }
+  .contracts-list{
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 12px;
+  }
+  .contracts-list li{
+    display: grid;
+    grid-template-columns: 9rem 1fr;
+    gap: 4px 16px;
+    align-items: start;
+  }
+  .contracts-list .tag{
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.74rem;
+    color: var(--cloud);
+    font-weight: 600;
+    padding-top: 2px;
+  }
+  .contracts-list p{ margin: 0; color: var(--ink-muted); }
+  @media (max-width: 560px){
+    .contracts-list li{ grid-template-columns: 1fr; }
+  }
+
+  /* ---- connections panel (reuses .panel) ---- */
+  .connections-list{
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 16px;
+  }
+  .connections-list li{
+    display: grid;
+    grid-template-columns: 12.5rem 1fr;
+    gap: 4px 16px;
+    align-items: start;
+  }
+  .connections-list li + li{
+    border-top: 1px solid var(--rule);
+    padding-top: 14px;
+  }
+  .connections-list .conn-name{
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+  .connections-list .conn-tasks{
+    display: block;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.74rem;
+    color: var(--ink-faint);
+    margin-top: 3px;
+  }
+  .connections-list p{ margin: 0; color: var(--ink-muted); }
+  @media (max-width: 640px){
+    .connections-list li{ grid-template-columns: 1fr; }
+  }
+
+  /* ---- module sections ---- */
+  .module{
+    border-left: 4px solid var(--m-accent);
+    padding-left: 20px;
+  }
+  .module-head{
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 4px;
+  }
+  .module-head .module-no{
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.78rem;
+    color: var(--m-accent);
+    font-weight: 600;
+  }
+  .owns-line{
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.76rem;
+    color: var(--ink-muted);
+    margin: 0 0 20px;
+  }
+  .owns-line .chip{
+    display: inline-block;
+    background: var(--m-soft);
+    color: var(--ink);
+    border-radius: 3px;
+    padding: 1px 6px;
+    margin-right: 4px;
+  }
+
+  /* ---- per-module milestone track ---- */
+  .milestone-label{
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin: 0 0 10px;
+  }
+  .milestones{
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin: 0 0 26px;
+  }
+  @media (max-width: 760px){
+    .milestones{ grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 460px){
+    .milestones{ grid-template-columns: 1fr; }
+  }
+  .milestone-card{
+    background: var(--surface);
+    border: 1px solid var(--rule-strong);
+    border-top: 3px solid var(--m-accent);
+    border-radius: 6px;
+    padding: 12px 14px;
+  }
+  .milestone-card .m-id{
+    display: block;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--m-accent);
+    margin-bottom: 2px;
+  }
+  .milestone-card .m-requires{
+    display: block;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.68rem;
+    color: var(--ink-faint);
+    margin-bottom: 6px;
+  }
+  .milestone-card h3{
+    font-size: 0.92rem;
+    margin: 0 0 6px;
+    line-height: 1.3;
+  }
+  .milestone-card p{
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--ink-muted);
+  }
+
+  .task-table-wrap{ overflow-x: auto; }
+  table.tasks{
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.92rem;
+  }
+  table.tasks caption{
+    text-align: left;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.74rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    padding-bottom: 8px;
+  }
+  table.tasks th{
+    text-align: left;
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    font-weight: 600;
+    padding: 6px 10px;
+    border-bottom: 2px solid var(--rule-strong);
+    font-family: "IBM Plex Mono", monospace;
+  }
+  table.tasks td{
+    padding: 10px 10px;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+  }
+  table.tasks tr:last-child td{ border-bottom: 1px solid var(--rule-strong); }
+  td.id{ font-family: "IBM Plex Mono", monospace; color: var(--m-accent); font-weight: 600; white-space: nowrap; }
+  td.builds-on{ font-family: "IBM Plex Mono", monospace; font-size: 0.82rem; color: var(--ink-faint); white-space: nowrap; }
+  td.what{ max-width: 46ch; color: var(--ink); }
+  td.feat{ white-space: nowrap; }
+  .feat-chip{
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.74rem;
+    background: var(--m-soft);
+    padding: 2px 6px;
+    border-radius: 3px;
+  }
+
+  /* ---- phase-options section ---- */
+  .options-grid{
+    display: grid;
+    gap: 16px;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  @media (max-width: 860px){
+    .options-grid{ grid-template-columns: 1fr; }
+  }
+  .option-card{
+    background: var(--surface);
+    border: 1px solid var(--rule-strong);
+    border-radius: 8px;
+    padding: 18px 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .option-card.recommended{
+    border-color: var(--cloud);
+    box-shadow: 0 0 0 1px var(--cloud) inset;
+  }
+  .option-head{
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .option-head h3{ margin: 0; font-size: 1.05rem; }
+  .option-badge{
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.66rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--cloud);
+    border: 1px solid var(--cloud);
+    border-radius: 999px;
+    padding: 2px 8px;
+    white-space: nowrap;
+  }
+  .option-cutoffs{
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 7px;
+    font-size: 0.86rem;
+  }
+  .option-cutoffs li{
+    display: grid;
+    grid-template-columns: 1.1rem 5.4rem 1fr;
+    gap: 8px;
+    align-items: baseline;
+  }
+  .option-cutoffs .dot{
+    width: 10px; height: 10px; border-radius: 50%;
+    align-self: center;
+  }
+  .option-cutoffs .mod-name{ color: var(--ink-muted); font-size: 0.8rem; }
+  .option-cutoffs .cutoff{ font-family: "IBM Plex Mono", monospace; font-weight: 600; }
+  .option-card .rationale{
+    margin: 0;
+    font-size: 0.84rem;
+    color: var(--ink-muted);
+    border-top: 1px dashed var(--rule-strong);
+    padding-top: 10px;
+  }
+
+  footer{
+    border-top: 1px solid var(--rule-strong);
+    padding-top: 20px;
+    color: var(--ink-muted);
+    font-size: 0.88rem;
+    max-width: 68ch;
+  }
+  footer p{ margin: 0 0 10px; }
+  footer .mono{ font-size: 0.8rem; }
+
+  @media (max-width: 480px){
+    .contracts-list li{ grid-template-columns: 1fr; }
+    .option-cutoffs li{ grid-template-columns: 1.1rem 4.6rem 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="masthead">
+  <p class="eyebrow">Working document &middot; derived from NileGuard_Feature_List.tex</p>
+  <h1>NileGuard Build Plan</h1>
+  <p class="subtitle">How the ten Core and five Secondary features split into four independently buildable modules &mdash; each with its own build order, internal milestones, and task breakdown &mdash; plus recommended options for where to draw the GP1/GP2 line.</p>
+  <div class="meta-row">
+    <span>Team of 4 &middot; skill-agnostic module assignment</span>
+    <span>GP1 &rarr; Fall 2026</span>
+    <span>GP2 &rarr; Spring 2027</span>
+    <span>Faculty of Engineering, Ain Shams &middot; Computer Engineering &amp; AI</span>
+  </div>
+</header>
+
+<nav class="jumpbar" aria-label="Section navigation">
+  <a href="#core-features">Core Features</a>
+  <a href="#contracts">Contracts</a>
+  <a href="#module-node">1&nbsp;&middot;&nbsp;Field Node</a>
+  <a href="#module-gateway">2&nbsp;&middot;&nbsp;Gateway</a>
+  <a href="#module-cloud">3&nbsp;&middot;&nbsp;Cloud</a>
+  <a href="#module-app">4&nbsp;&middot;&nbsp;Application</a>
+  <a href="#connections">How they connect</a>
+  <a href="#secondary-features">Secondary Features</a>
+  <a href="#phase-options">GP1/GP2 options</a>
+</nav>
+
+<section id="core-features">
+  <h2>Core Features</h2>
+  <p class="section-intro">Ten features, all of which must ship. Full descriptions, rationale and scope assumptions for each are in <code class="mono">NileGuard_Feature_List.tex</code> &mdash; this table is a quick-reference legend, so &ldquo;C3&rdquo; means the same thing to everyone reading the rest of this document.</p>
+  <div class="task-table-wrap">
+  <table class="tasks">
+    <thead><tr><th>#</th><th>Name</th><th>What it is</th></tr></thead>
+    <tbody>
+      <tr><td class="mono" style="font-weight:600">C1</td><td>Long-range, low-power wireless network</td><td>Every field node talks to one central gateway over a long-range, low-power radio link; only the gateway needs an internet connection.</td></tr>
+      <tr><td class="mono" style="font-weight:600">C2</td><td>Parametric, agronomically grounded decision engine</td><td>Irrigation is decided from a real water-need model &mdash; crop type, soil type, growth stage, current conditions &mdash; not a fixed schedule or a single hand-set threshold.</td></tr>
+      <tr><td class="mono" style="font-weight:600">C3</td><td>Zero-touch node provisioning</td><td>A new node powers on, discovers the system, and registers itself with a unique ID and zone &mdash; no manual network configuration.</td></tr>
+      <tr><td class="mono" style="font-weight:600">C4</td><td>Manual/automatic modes with strict override priority</td><td>A person can directly control a valve, and the automatic engine can too; a manual command always wins, so there's exactly one true state per valve.</td></tr>
+      <tr><td class="mono" style="font-weight:600">C5</td><td>Fair water allocation under shortage</td><td>When the shared pump can't serve every zone at once, an explicit rule (not first-come-first-served) decides who gets water and for how long.</td></tr>
+      <tr><td class="mono" style="font-weight:600">C6</td><td>Local resilience during connectivity loss</td><td>If the cloud link drops, the gateway keeps irrigating using a simple local rule until the connection returns.</td></tr>
+      <tr><td class="mono" style="font-weight:600">C7</td><td>Swappable battery with power-aware firmware</td><td>Field-replaceable batteries, plus firmware that actively manages its own power budget (e.g. sleep cycles).</td></tr>
+      <tr><td class="mono" style="font-weight:600">C8</td><td>Web dashboard with stated-reason alerts and recommendations</td><td>Live readings, zone/node status, manual control, and every alert or recommendation shown with its plain-language reason.</td></tr>
+      <tr><td class="mono" style="font-weight:600">C9</td><td>Basic authenticated access</td><td>Login required for the dashboard; a node must authenticate before the gateway/cloud accepts its data or commands.</td></tr>
+      <tr><td class="mono" style="font-weight:600">C10</td><td>Scalable-by-design architecture</td><td>Growing the node count is a configuration change &mdash; more rows, more gateways &mdash; not a software rewrite.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="contracts">
+  <h2>Cross-module contracts</h2>
+  <p class="section-intro">Three things touch more than one module. Agree these in writing before any module starts building &mdash; everything else can proceed in parallel once these are fixed.</p>
+  <div class="panel">
+    <ul class="contracts-list">
+      <li>
+        <span class="tag">node &harr; gateway</span>
+        <p>Reading packet: <code class="mono">node_id, zone, moisture, temp, humidity, battery_mv, seq</code>. Command packet: <code class="mono">node_id, valve_state, seq</code>.</p>
+      </li>
+      <li>
+        <span class="tag">gateway &harr; cloud</span>
+        <p>Ingestion payload reuses the reading-packet field set, plus <code class="mono">gateway_id</code> and <code class="mono">received_at</code>.</p>
+      </li>
+      <li>
+        <span class="tag">cloud &harr; app</span>
+        <p>REST endpoints for readings, zones, nodes, manual overrides, alerts, and auth &mdash; shaped once, consumed by the dashboard only.</p>
+      </li>
+      <li>
+        <span class="tag">override rule</span>
+        <p>Manual always beats automatic. The same precedence logic is implemented twice on purpose: once in the Cloud module (normal operation) and once in the Gateway module (local fallback) &mdash; identical semantics, independent enforcement.</p>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section id="module-node" class="module" style="--m-accent: var(--node); --m-soft: var(--node-soft);">
+  <div class="module-head">
+    <span class="module-no">Module 1</span>
+    <h2>Field Node &mdash; sensing, actuation, power</h2>
+  </div>
+  <p class="owns-line">Owns <span class="chip">C1</span>node-side link <span class="chip">C3</span>node-side provisioning <span class="chip">C4</span>node-side actuation <span class="chip">C7</span>power &middot; originates the data C2, S1 &amp; S5 depend on</p>
+
+  <p class="milestone-label">Module milestones</p>
+  <div class="milestones">
+    <div class="milestone-card">
+      <span class="m-id">NODE&#8209;M1</span>
+      <span class="m-requires">Done when N1&ndash;N2 are done</span>
+      <h3>Bench powered up</h3>
+      <p>Every chosen part is wired together and alive &mdash; nothing is dead on arrival. No logic yet, just signs of life.</p>
+    </div>
+    <div class="milestone-card">
+      <span class="m-id">NODE&#8209;M2</span>
+      <span class="m-requires">Done when N3&ndash;N5 are done</span>
+      <h3>Core behavior proven</h3>
+      <p>A calibrated reading goes out over radio, and a command coming back actually moves the valve and reports its state.</p>
+    </div>
+    <div class="milestone-card">
+      <span class="m-id">NODE&#8209;M3</span>
+      <span class="m-requires">Done when N6&ndash;N9 are done</span>
+      <h3>Autonomous on the bench</h3>
+      <p>The full loop runs unattended for 24 hours, survives a battery swap mid-operation, and self-provisions with zero manual config.</p>
+    </div>
+    <div class="milestone-card">
+      <span class="m-id">NODE&#8209;M4</span>
+      <span class="m-requires">Done when N10&ndash;N12 are done</span>
+      <h3>Ready at fleet scale</h3>
+      <p>Every physical node is built to spec, battery life is measured in the field (not estimated), and provisioning survives collisions and re-joins.</p>
+    </div>
+  </div>
+
+  <div class="task-table-wrap">
+  <table class="tasks">
+    <caption>Field node tasks &middot; build in this order</caption>
+    <thead><tr><th>Task</th><th>Builds on</th><th>What you'll actually do</th><th>Feature</th></tr></thead>
+    <tbody>
+      <tr><td class="id">N1</td><td class="builds-on">&mdash;</td><td class="what">Pick and justify every component: a capacitive soil-moisture sensor (doesn't corrode like the resistive kind), a temp/humidity sensor, a low-power MCU, the radio module matching the node&#8596;gateway contract, a relay/MOSFET driver sized for the valve's solenoid current, and a battery + charging circuit. Write down exact part numbers and the reason for each pick &mdash; not just a category.</td><td class="feat"><span class="feat-chip">C1&nbsp;C7</span></td></tr>
+      <tr><td class="id">N2</td><td class="builds-on">N1</td><td class="what">Wire one of every part together on a breadboard and power it on. The only goal is proving nothing is dead on arrival: the MCU boots, each sensor responds to a basic read command, and the relay audibly clicks when driven directly &mdash; no custom logic yet.</td><td class="feat"><span class="feat-chip">C7</span></td></tr>
+      <tr><td class="id">N3</td><td class="builds-on">N2</td><td class="what">Record the moisture sensor's raw value in a cup of bone-dry soil and in fully saturated soil to get real wet/dry reference points &mdash; don't trust the datasheet's numbers. Write the conversion from raw value to a 0&ndash;100% reading, and cross-check temp/humidity against a known-good reference.</td><td class="feat"><span class="feat-chip">C2&nbsp;input</span></td></tr>
+      <tr><td class="id">N4</td><td class="builds-on">N3</td><td class="what">Write firmware that packages a calibrated reading into the agreed packet format and transmits it over radio on a fixed interval. Confirm with whoever's building the gateway's receiver (G3) that packets arrive intact and the sequence number increments correctly.</td><td class="feat"><span class="feat-chip">C1</span></td></tr>
+      <tr><td class="id">N5</td><td class="builds-on">N2</td><td class="what">Write firmware that listens for an incoming command packet, drives the relay to open or close the valve, and sends back a confirmation packet with the state it actually reached &mdash; not just the state it was told to reach, so a stuck valve can be detected later.</td><td class="feat"><span class="feat-chip">C4</span></td></tr>
+      <tr><td class="id">N6</td><td class="builds-on">N4,&nbsp;N5</td><td class="what">Implement the sleep/wake cycle between readings, and measure the actual current draw in each state with a multimeter or power profiler &mdash; not a datasheet estimate. This number is what N11's field test later validates or corrects.</td><td class="feat"><span class="feat-chip">C7</span></td></tr>
+      <tr><td class="id">N7</td><td class="builds-on">N6</td><td class="what">Make battery removal/replacement safe: the node must not corrupt its saved ID, zone, or sequence number if power is cut mid-operation, and must resume cleanly on next boot. Test by physically pulling the battery mid-transmission, repeatedly.</td><td class="feat"><span class="feat-chip">C7</span></td></tr>
+      <tr><td class="id">N8</td><td class="builds-on">N7</td><td class="what">On first boot with no saved ID, broadcast a provisioning request, wait for an assigned ID/zone back, and persist it to flash so it survives a reboot or battery swap. Agree the exact handshake message with whoever is building G7 and CL6 <span class="mono" style="font-size:.78em;color:var(--ink-faint)">(joint task)</span> before writing this.</td><td class="feat"><span class="feat-chip">C3</span></td></tr>
+      <tr><td class="id">N9</td><td class="builds-on">N4&ndash;N8</td><td class="what">Leave one fully-assembled node running its complete loop &mdash; sense, send, wait for a command, actuate, sleep &mdash; unattended for a full 24 hours. First proof everything built so far works together continuously, not just in isolated tests. Log anything that stalls, resets, or drifts.</td><td class="feat"><span class="feat-chip">C1&nbsp;C4&nbsp;C7</span></td></tr>
+      <tr><td class="id">N10</td><td class="builds-on">N9</td><td class="what">Build, wire, flash, and calibrate every remaining physical node to the spec proven in N9. Expect per-unit variance (slightly different wet/dry readings) &mdash; re-run N3's calibration per unit rather than assuming they're identical.</td><td class="feat"><span class="feat-chip">C1&nbsp;C7</span></td></tr>
+      <tr><td class="id">N11</td><td class="builds-on">N10</td><td class="what">Deploy a node in real field conditions, not on the bench, and let it run for several days on one charge, logging actual runtime. Use the result to correct N6's sleep-interval numbers &mdash; temperature and real radio range change power draw.</td><td class="feat"><span class="feat-chip">C7</span></td></tr>
+      <tr><td class="id">N12</td><td class="builds-on">N10</td><td class="what">Deliberately break N8's happy path: force two nodes to request an ID at the same moment, reset a node and have it re-join, swap a node's hardware and confirm it keeps or correctly re-requests its identity &mdash; all without an operator manually fixing state.</td><td class="feat"><span class="feat-chip">C3</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="module-gateway" class="module" style="--m-accent: var(--gateway); --m-soft: var(--gateway-soft);">
+  <div class="module-head">
+    <span class="module-no">Module 2</span>
+    <h2>Gateway &amp; Connectivity &mdash; the single aggregation point</h2>
+  </div>
+  <p class="owns-line">Owns <span class="chip">C1</span>gateway-side link <span class="chip">C3</span>provisioning relay <span class="chip">C6</span>local resilience <span class="chip">C9</span>edge auth enforcement</p>
+
+  <p class="milestone-label">Module milestones</p>
+  <div class="milestones">
+    <div class="milestone-card">
+      <span class="m-id">GW&#8209;M1</span>
+      <span class="m-requires">Done when G1&ndash;G2 are done</span>
+      <h3>Testable without real hardware</h3>
+      <p>The gateway boots and can be driven entirely by synthetic traffic, so this module never has to wait on Module 1.</p>
+    </div>
+    <div class="milestone-card">
+      <span class="m-id">GW&#8209;M2</span>
+      <span class="m-requires">Done when G3&ndash;G6 are done</span>
+      <h3>Real traffic path proven</h3>
+      <p>A real node's packet is received, parsed, forwarded to the cloud, and a command makes it back down to the right node.</p>
+    </div>
+    <div class="milestone-card">
+      <span class="m-id">GW&#8209;M3</span>
+      <span class="m-requires">Done when G7&ndash;G8 are done</span>
+      <h3>Thinks for itself</h3>
+      <p>A new node can provision itself through the gateway, and the gateway keeps irrigating alone with no cloud link.</p>
+    </div>
+    <div class="milestone-card">
+      <span class="m-id">GW&#8209;M4</span>
+      <span class="m-requires">Done when G9&ndash;G12 are done</span>
+      <h3>Resilient &amp; secure at scale</h3>
+      <p>Fallback engage/recover is proven under a real pulled link, unauthenticated traffic is rejected, and the registry holds at full node count.</p>
+    </div>
+  </div>
+
+  <div class="task-table-wrap">
+  <table class="tasks">
+    <caption>Gateway tasks &middot; build in this order</caption>
+    <thead><tr><th>Task</th><th>Builds on</th><th>What you'll actually do</th><th>Feature</th></tr></thead>
+    <tbody>
+      <tr><td class="id">G1</td><td class="builds-on">&mdash;</td><td class="what">Set up the physical gateway: an SBC (a Pi Zero 2 W or a repurposed laptop does this job fine &mdash; a full Pi 4 is overkill) plus the radio receiver matched to the node radio, with a base OS image that can run your code on boot.</td><td class="feat"><span class="feat-chip">C1</span></td></tr>
+      <tr><td class="id">G2</td><td class="builds-on">G1</td><td class="what">Build a small script that generates fake reading packets in the exact node&#8596;gateway format and feeds them in as if received over real radio. This exists so this module never has to wait on Module 1's physical hardware &mdash; prove every later task against mock traffic first.</td><td class="feat"><span class="feat-chip">C1</span></td></tr>
+      <tr><td class="id">G3</td><td class="builds-on">G1,&nbsp;G2</td><td class="what">Write the firmware/driver that actually listens on the radio, frames incoming bytes into packets, and parses them into the agreed fields. Validate against the mock harness (G2) first, then against a real transmitting node (N4) once it exists.</td><td class="feat"><span class="feat-chip">C1</span></td></tr>
+      <tr><td class="id">G4</td><td class="builds-on">G3</td><td class="what">Forward a parsed reading to the Cloud module's ingestion endpoint (CL1), adding the <span class="mono">gateway_id</span> and a <span class="mono">received_at</span> timestamp the node itself doesn't know. Queue and retry if the cloud is briefly unreachable &mdash; don't silently drop readings.</td><td class="feat"><span class="feat-chip">C1</span></td></tr>
+      <tr><td class="id">G5</td><td class="builds-on">G4</td><td class="what">Receive a valve command from the cloud and forward it down to the correct node over radio, using the node registry (G6) to know which physical node to address.</td><td class="feat"><span class="feat-chip">C4&nbsp;support</span></td></tr>
+      <tr><td class="id">G6</td><td class="builds-on">G3</td><td class="what">Keep a local table of every node this gateway has heard from: node ID, zone, last-seen time. This is what G5 looks up to route a command, and what G9 later checks to see whether a node has gone silent.</td><td class="feat"><span class="feat-chip">C3</span></td></tr>
+      <tr><td class="id">G7</td><td class="builds-on">G6</td><td class="what">Listen for a node's first-boot broadcast, forward the registration request to the cloud, get back an assigned ID/zone, and relay that answer to the node. Agree the message shape with whoever's building N8 and CL6 <span class="mono" style="font-size:.78em;color:var(--ink-faint)">(joint task)</span> first &mdash; it's a three-way contract.</td><td class="feat"><span class="feat-chip">C3</span></td></tr>
+      <tr><td class="id">G8</td><td class="builds-on">G6</td><td class="what">Implement a simple moisture-threshold decision (below X% &rarr; open valve) that runs entirely on the gateway's own hardware, with no dependency on the cloud being reachable. Deliberately dumber than the cloud's engine &mdash; its only job is keeping irrigation alive during an outage.</td><td class="feat"><span class="feat-chip">C6</span></td></tr>
+      <tr><td class="id">G9</td><td class="builds-on">G4,&nbsp;G8</td><td class="what">Continuously check whether the cloud uplink is actually working (not just "no error thrown"), automatically switch into G8's fallback mode when it isn't, then switch back and resync cleanly once the link returns.</td><td class="feat"><span class="feat-chip">C6</span></td></tr>
+      <tr><td class="id">G10</td><td class="builds-on">G6</td><td class="what">Reject any packet claiming to be from a node ID the gateway hasn't been told to trust, checked against the auth token CL5 issues. Closes the gap where anyone with matching radio hardware could inject fake readings or commands.</td><td class="feat"><span class="feat-chip">C9</span></td></tr>
+      <tr><td class="id">G11</td><td class="builds-on">G10,&nbsp;N10</td><td class="what">Confirm the registry and forwarding path hold up once every physical node (not 1&ndash;2 test units) is transmitting: check for lookup slowdowns, dropped packets under concurrent traffic, and registry entries that never expire for nodes gone for good.</td><td class="feat"><span class="feat-chip">C1&nbsp;C10</span></td></tr>
+      <tr><td class="id">G12</td><td class="builds-on">G9,&nbsp;G11</td><td class="what">Physically pull the cloud link while the gateway is running and confirm G9's fallback engages within a reasonable time, irrigation continues under G8's rule, and the gateway resyncs its queued data cleanly once the link returns.</td><td class="feat"><span class="feat-chip">C6</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="module-cloud" class="module" style="--m-accent: var(--cloud); --m-soft: var(--cloud-soft);">
+  <div class="module-head">
+    <span class="module-no">Module 3</span>
+    <h2>Cloud &amp; Decision Engine &mdash; the system's reasoning</h2>
+  </div>
+  <p class="owns-line">Owns <span class="chip">C2</span>decision engine <span class="chip">C5</span>fair allocation <span class="chip">C9</span>auth backend <span class="chip">C10</span>scalable architecture <span class="chip">S1&ndash;S3,S5</span>all backend secondaries</p>
+
+  <p class="milestone-label">Module milestones</p>
+  <div class="milestones">
+    <div class="milestone-card">
+      <span class="m-id">CL&#8209;M1</span>
+      <span class="m-requires">Done when CL1&ndash;CL2 are done</span>
+      <h3>Data has somewhere to go</h3>
+      <p>Ingestion accepts a real reading and the CRUD API for devices/zones/users works against a real database.</p>
+    </div>
+    <div class="milestone-card">
+      <span class="m-id">CL&#8209;M2</span>
+      <span class="m-requires">Done when CL3&ndash;CL5 are done</span>
+      <h3>First real recommendation</h3>
+      <p>The decision engine returns an actual recommendation from seeded crop data, and a user can log in and get a valid session.</p>
+    </div>
+    <div class="milestone-card">
+      <span class="m-id">CL&#8209;M3</span>
+      <span class="m-requires">Done when CL6&ndash;CL8 are done</span>
+      <h3>Vertical slice proven</h3>
+      <p>A node provisions itself through the cloud, manual override always wins, and the four-module smoke test passes.</p>
+    </div>
+    <div class="milestone-card">
+      <span class="m-id">CL&#8209;M4</span>
+      <span class="m-requires">Done when CL9&ndash;CL11 are done</span>
+      <h3>Reasons properly, holds at scale</h3>
+      <p>The real water-balance model is live, fair allocation is tested under shortage, the architecture is load-tested and documented.</p>
+    </div>
+    <div class="milestone-card">
+      <span class="m-id">CL&#8209;M5</span>
+      <span class="m-requires">Done when CL12&ndash;CL15 are done</span>
+      <h3>Secondary intelligence shipped</h3>
+      <p>Disease-risk, AI refinement, anomaly detection and sensor-health are all live, added one at a time in that order.</p>
+    </div>
+  </div>
+
+  <div class="task-table-wrap">
+  <table class="tasks">
+    <caption>Cloud &amp; decision engine tasks &middot; build in this order</caption>
+    <thead><tr><th>Task</th><th>Builds on</th><th>What you'll actually do</th><th>Feature</th></tr></thead>
+    <tbody>
+      <tr><td class="id">CL1</td><td class="builds-on">&mdash;</td><td class="what">Build the endpoint the gateway posts readings to, and the time-series table it writes into: <span class="mono" style="font-size:.85em">node_id, timestamp, moisture, temp, humidity, gateway_id, received_at</span>. The single entry point all historical data flows through &mdash; get this schema right before anything else is built on it.</td><td class="feat"><span class="feat-chip">C1&nbsp;consumer</span></td></tr>
+      <tr><td class="id">CL2</td><td class="builds-on">CL1</td><td class="what">Model devices (nodes), zones, and users as proper database tables with relationships &mdash; a node belongs to a zone, a user can see some zones &mdash; and expose CRUD endpoints for each. The backbone Module 4 talks to for everything that isn't a live sensor reading.</td><td class="feat"><span class="feat-chip">C10</span></td></tr>
+      <tr><td class="id">CL3</td><td class="builds-on">CL2</td><td class="what">Seed the database with real moisture/temp/humidity ranges and growth-stage curves, starting with tomato and potato. Keep the schema general enough to add more crops later, even though only tomato gets full calibration and evaluation this cycle.</td><td class="feat"><span class="feat-chip">C2</span></td></tr>
+      <tr><td class="id">CL4</td><td class="builds-on">CL3</td><td class="what">Write the first, deliberately simple recommendation logic: compare a zone's current moisture against its crop's threshold and recommend irrigate/don't-irrigate. This is what gets demoed first &mdash; CL9's water-balance model replaces it later, it doesn't need to be clever yet.</td><td class="feat"><span class="feat-chip">C2</span></td></tr>
+      <tr><td class="id">CL5</td><td class="builds-on">CL2</td><td class="what">Implement hashed-password user login that issues a session/token, plus a separate token type the gateway uses to prove a node's identity &mdash; the one G10 checks against.</td><td class="feat"><span class="feat-chip">C9</span></td></tr>
+      <tr><td class="id">CL6</td><td class="builds-on">CL2,&nbsp;CL5</td><td class="what">When a new node's registration request arrives via the gateway, assign it a unique ID/zone and record it in the device table. Agree the message format with whoever's building N8 and G7 <span class="mono" style="font-size:.78em;color:var(--ink-faint)">(joint task)</span> &mdash; same three-way contract as G7.</td><td class="feat"><span class="feat-chip">C3</span></td></tr>
+      <tr><td class="id">CL7</td><td class="builds-on">CL4,&nbsp;CL5</td><td class="what">Enforce exactly one source of truth per valve, and that a manual command always wins over an automatic one &mdash; if a farmer just turned a valve off, the decision engine doesn't get to turn it back on a minute later because moisture dropped.</td><td class="feat"><span class="feat-chip">C4</span></td></tr>
+      <tr><td class="id">CL8</td><td class="builds-on">CL1&ndash;CL7</td><td class="what">Run one real reading all the way from a physical node through the gateway into this pipeline, get a recommendation out, and confirm a manual override sent from here reaches the node and wins. Done together with Modules 1, 2 and 4 &mdash; the first time all four are proven against each other for real.</td><td class="feat"><span class="feat-chip">all</span></td></tr>
+      <tr><td class="id">CL9</td><td class="builds-on">CL8</td><td class="what">Replace CL4's simple threshold with the full FAO-56 ET&#8320;/ET&#99; water-balance model: compute each zone's actual water need from its crop's growth stage (derived from planting date) and recent weather, not just a fixed moisture cutoff.</td><td class="feat"><span class="feat-chip">C2</span></td></tr>
+      <tr><td class="id">CL10</td><td class="builds-on">CL9</td><td class="what">Handle multiple zones wanting water at once when the shared pump/supply can't serve all of them: detect the conflict and apply a rule (e.g. driest-zone-first, or proportional sharing) instead of first-come-first-served. Test against synthetic concurrent-demand scenarios.</td><td class="feat"><span class="feat-chip">C5</span></td></tr>
+      <tr><td class="id">CL11</td><td class="builds-on">CL9,&nbsp;CL10</td><td class="what">Review the architecture and data model and load-test at rising simulated node counts, then document that growing the deployment is a config change &mdash; more rows, more gateways &mdash; not a rewrite. This is the evidence behind the "scalable, plug-and-play" claim.</td><td class="feat"><span class="feat-chip">C10</span></td></tr>
+      <tr><td class="id">CL12</td><td class="builds-on">CL11</td><td class="what">Add a rule flagging disease risk from sustained humidity/temperature thresholds already being collected &mdash; e.g. tomato early blight or potato brown rot conditions sourced from the team's literature. Free in the sense that no new sensor is needed, only new logic on existing data.</td><td class="feat"><span class="feat-chip">S1</span></td></tr>
+      <tr><td class="id">CL13</td><td class="builds-on">CL12</td><td class="what">Pull in an external weather forecast and use it to adjust CL9's recommendation ahead of time (e.g. skip watering if rain is coming), framed explicitly as a suggestion layer on top of the water-balance model, not a replacement for it.</td><td class="feat"><span class="feat-chip">S2</span></td></tr>
+      <tr><td class="id">CL14</td><td class="builds-on">CL13</td><td class="what">Look for suspicious patterns in node traffic &mdash; the same reading replayed, or values changing faster than physically possible &mdash; and flag them as potential security events on the backend side. Module 4's AP8 surfaces these in the UI.</td><td class="feat"><span class="feat-chip">S3</span></td></tr>
+      <tr><td class="id">CL15</td><td class="builds-on">CL14</td><td class="what">Separately from security, flag a sensor as possibly faulty when its own readings get stuck on one value or jump by a physically-impossible amount between two consecutive readings &mdash; a hardware-health signal, not a security one.</td><td class="feat"><span class="feat-chip">S5</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="module-app" class="module" style="--m-accent: var(--app); --m-soft: var(--app-soft);">
+  <div class="module-head">
+    <span class="module-no">Module 4</span>
+    <h2>Application &mdash; the farmer-facing dashboard</h2>
+  </div>
+  <p class="owns-line">Owns <span class="chip">C8</span>dashboard <span class="chip">C9</span>login UI <span class="chip">S4</span>role-based access &middot; surfaces S1, S2, S3 &amp; S5 as they ship from Module&nbsp;3</p>
+
+  <p class="milestone-label">Module milestones</p>
+  <div class="milestones">
+    <div class="milestone-card">
+      <span class="m-id">AP&#8209;M1</span>
+      <span class="m-requires">Done when AP1 is done</span>
+      <h3>Logged in, empty shell</h3>
+      <p>A real user can log in against the real backend and land on a working, empty dashboard.</p>
+    </div>
+    <div class="milestone-card">
+      <span class="m-id">AP&#8209;M2</span>
+      <span class="m-requires">Done when AP2&ndash;AP4 are done</span>
+      <h3>Monitor &amp; control loop works</h3>
+      <p>Live readings, manual override, and recommendations-with-reasons are all visible and working.</p>
+    </div>
+    <div class="milestone-card">
+      <span class="m-id">AP&#8209;M3</span>
+      <span class="m-requires">Done when AP5 is done</span>
+      <h3>Proven against the real stack</h3>
+      <p>Verified end-to-end with no mocks anywhere &mdash; real backend, real gateway, real node.</p>
+    </div>
+    <div class="milestone-card">
+      <span class="m-id">AP&#8209;M4</span>
+      <span class="m-requires">Done when AP6&ndash;AP8 are done</span>
+      <h3>Full farmer experience</h3>
+      <p>History, roles, and every secondary alert are visible as each one ships from Module 3.</p>
+    </div>
+  </div>
+
+  <div class="task-table-wrap">
+  <table class="tasks">
+    <caption>Application tasks &middot; build in this order</caption>
+    <thead><tr><th>Task</th><th>Builds on</th><th>What you'll actually do</th><th>Feature</th></tr></thead>
+    <tbody>
+      <tr><td class="id">AP1</td><td class="builds-on">CL5</td><td class="what">Stand up the dashboard project and build the login screen wired to the real auth API, not a mock &mdash; the first proof that the frontend and backend contracts actually match.</td><td class="feat"><span class="feat-chip">C9</span></td></tr>
+      <tr><td class="id">AP2</td><td class="builds-on">AP1</td><td class="what">Show per-zone moisture/temperature/humidity and whether each node is online or offline (derived from last-seen time), pulling from the readings API.</td><td class="feat"><span class="feat-chip">C8</span></td></tr>
+      <tr><td class="id">AP3</td><td class="builds-on">AP2</td><td class="what">Add a per-zone valve on/off control that calls CL7's override-arbitration endpoint, and show the farmer the valve's actual confirmed state from N5 &mdash; not just the button they clicked.</td><td class="feat"><span class="feat-chip">C4&nbsp;C8</span></td></tr>
+      <tr><td class="id">AP4</td><td class="builds-on">AP3</td><td class="what">Surface the decision engine's output with its plain-language reason &mdash; e.g. "Zone 2: irrigate, moisture at 18%, below tomato's 25% threshold" &mdash; so a non-technical farmer understands why the system is suggesting what it's suggesting.</td><td class="feat"><span class="feat-chip">C8</span></td></tr>
+      <tr><td class="id">AP5</td><td class="builds-on">AP4</td><td class="what">Run the dashboard against the real backend, a real gateway, and a real node &mdash; not mocked data anywhere &mdash; covering login, live readings, manual override, and the alerts panel in one pass.</td><td class="feat"><span class="feat-chip">all</span></td></tr>
+      <tr><td class="id">AP6</td><td class="builds-on">AP5</td><td class="what">Add time-series charts per zone so a farmer can see moisture/temperature trends over days or weeks, not just the current instant.</td><td class="feat"><span class="feat-chip">C8</span></td></tr>
+      <tr><td class="id">AP7</td><td class="builds-on">AP6</td><td class="what">Split the UI into an operator role (monitor + manual control only) and an admin role (adds crop/soil configuration and registering new hardware), enforced by what the auth token actually permits &mdash; not just hidden buttons.</td><td class="feat"><span class="feat-chip">S4</span></td></tr>
+      <tr><td class="id">AP8</td><td class="builds-on">AP7</td><td class="what">As each Cloud secondary feature ships (CL12&ndash;CL15), add its alert type to the AP4 panel &mdash; disease-risk, AI suggestion, security flag, sensor-fault flag &mdash; one at a time, in the same order Module 3 ships them.</td><td class="feat"><span class="feat-chip">S1&nbsp;S2&nbsp;S3&nbsp;S5</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="connections">
+  <h2>How the modules connect</h2>
+  <p class="section-intro">The contracts above fix the wire formats. This is the other half: which specific tasks, across which modules, have to be built or agreed together &mdash; so nobody finds out at integration time that their part doesn't match a teammate's. Ordered by increasing task number, module by module (Field Node first, then Gateway, then Cloud).</p>
+  <div class="panel">
+    <ul class="connections-list">
+      <li>
+        <div><span class="conn-name">Node &rarr; gateway radio link</span><span class="conn-tasks">N4 &harr; G3 (via G2)</span></div>
+        <p>N4 isn't "done" until a real packet it sends is actually received and parsed by G3 &mdash; that's one joint checkpoint, not two separate unit tests. Until N4 exists, G3 is validated against G2's mock traffic instead, so Module 2 is never blocked waiting on Module 1's hardware.</p>
+      </li>
+      <li>
+        <div><span class="conn-name">Node &rarr; gateway command delivery</span><span class="conn-tasks">N5 &harr; G5 &middot; G6</span></div>
+        <p>G5 forwards a command to a specific node using G6's registry to find it; N5 is what actually receives that command, drives the relay, and reports back. Confirm the full round trip together, not each side in isolation.</p>
+      </li>
+      <li>
+        <div><span class="conn-name">Provisioning handshake</span><span class="conn-tasks">N8 &middot; G7 &middot; CL6</span></div>
+        <p>A three-way contract, not three separate tasks. A new node's first-boot broadcast only works if the node's broadcast format (N8), the gateway's relay format (G7), and the cloud's registration response (CL6) all agree on the same message shape. Settle this one in a joint conversation before anyone writes code against it.</p>
+      </li>
+      <li>
+        <div><span class="conn-name">Full fleet &rarr; gateway scale test</span><span class="conn-tasks">N10 &rarr; G11</span></div>
+        <p>G11's concurrency/scale testing is meaningless without Module 1 having actually built out the full physical node count first. Sequence this across modules, not just within each one.</p>
+      </li>
+      <li>
+        <div><span class="conn-name">Gateway &rarr; cloud ingestion</span><span class="conn-tasks">G4 &rarr; CL1</span></div>
+        <p>Two ends of one pipe. CL1's schema has to exist before G4 has anywhere real to send readings to &mdash; agree the field list once, per the gateway&harr;cloud contract above, and don't let either side drift from it independently.</p>
+      </li>
+      <li>
+        <div><span class="conn-name">Cloud auth &rarr; gateway enforcement</span><span class="conn-tasks">CL5 &rarr; G10</span></div>
+        <p>G10 can't reject unauthenticated node packets until CL5 is actually issuing the node-auth tokens it checks against. Build CL5 first, or stub a fake token for G10 to test against in the meantime.</p>
+      </li>
+      <li>
+        <div><span class="conn-name">Cloud recommendation &rarr; app display</span><span class="conn-tasks">CL4/CL9 &rarr; AP4</span></div>
+        <p>AP4 just displays whatever the decision engine computes &mdash; first CL4's threshold, later CL9's water-balance output. AP4 doesn't have logic of its own; if Cloud changes the response shape, AP4 needs updating in lockstep.</p>
+      </li>
+      <li>
+        <div><span class="conn-name">Cloud auth &rarr; app login</span><span class="conn-tasks">CL5 &rarr; AP1</span></div>
+        <p>AP1's login screen is only a real test once it's wired to CL5's actual auth API, not a placeholder form. If CL5 slips, AP1 should still build against a short-lived mock &mdash; just don't call AP1 "done" until the swap to the real API happens.</p>
+      </li>
+      <li>
+        <div><span class="conn-name">Cloud override arbitration &rarr; app control</span><span class="conn-tasks">CL7 &rarr; AP3</span></div>
+        <p>AP3's override button is a thin UI layer over CL7's arbitration logic &mdash; same lockstep-update caveat as the recommendation display above.</p>
+      </li>
+      <li>
+        <div><span class="conn-name">The vertical-slice smoke test is one event, not two</span><span class="conn-tasks">CL8 &harr; AP5</span></div>
+        <p>CL8 and AP5 are the same end-to-end run, watched from the backend side and the dashboard side respectively &mdash; and both implicitly require Module 1 and 2 to already be at their own "autonomous" / "thinks for itself" milestones. Schedule it as one team session with all four people present, not two separate check-offs on different days.</p>
+      </li>
+      <li>
+        <div><span class="conn-name">Secondary features &rarr; their alerts</span><span class="conn-tasks">CL12&ndash;CL15 &rarr; AP8</span></div>
+        <p>Each Cloud secondary only becomes visible to a farmer once AP8 adds its matching alert type. Ship and surface them in the same order Module 3 ships them &mdash; disease-risk, then AI refinement, then anomaly detection, then sensor-health &mdash; don't get ahead of whichever hasn't landed yet.</p>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section id="secondary-features">
+  <h2>Secondary Features and Where They Belong</h2>
+  <p class="section-intro">None of these are a fifth module &mdash; each one extends a Core feature above, built inside whichever module already owns that feature, and only once that module's Core work is stable. This section is forward-looking: it's what the team needs to think about for GP2, not something being built now.</p>
+  <div class="task-table-wrap">
+  <table class="tasks">
+    <thead><tr><th>#</th><th>Name</th><th>Home</th><th>Extends / description</th></tr></thead>
+    <tbody>
+      <tr><td class="mono" style="font-weight:600">S1</td><td>Disease-risk alerting</td><td>Module 3, task CL12; surfaced via Module 4's AP8</td><td>Extends <strong>C2</strong>. Flags sustained temperature/humidity conditions known to risk disease (tomato early blight, potato brown rot) using data C2 is already collecting &mdash; no new sensor needed.</td></tr>
+      <tr><td class="mono" style="font-weight:600">S2</td><td>AI-assisted decision refinement</td><td>Module 3, task CL13; surfaced via AP8</td><td>Extends <strong>C2</strong>. A non-authoritative suggestion layer on top of the water-balance model &mdash; e.g. delaying irrigation when an external forecast says rain is coming.</td></tr>
+      <tr><td class="mono" style="font-weight:600">S3</td><td>Advanced security (anomaly detection)</td><td>Module 3, task CL14; surfaced via AP8</td><td>Extends <strong>C9</strong>. Watches for suspicious traffic patterns &mdash; a replayed reading, an implausible timing &mdash; beyond the basic login/auth check C9 already provides.</td></tr>
+      <tr><td class="mono" style="font-weight:600">S4</td><td>Role-based access</td><td>Module 4, task AP7</td><td>Extends <strong>C8/C9</strong>. Splits dashboard users into an operator role (monitor + manual control) and an admin role (+ crop/soil config, add hardware). No dedicated Cloud task currently assigned; enforcing it properly will likely need a small addition to CL5's token scopes.</td></tr>
+      <tr><td class="mono" style="font-weight:600">S5</td><td>Sensor health and fault detection</td><td>Module 3, task CL15; surfaced via AP8</td><td>Extends <strong>C2</strong>'s trust in its own input. Flags a sensor as possibly faulty when its readings get stuck or jump by a physically-impossible amount, instead of acting on bad data as if nothing's wrong.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="section-intro" style="margin-top:16px;margin-bottom:0;"><strong>Priority order:</strong> S1 &rarr; S2 &rarr; S3 &rarr; S5 ship in that order, each only once Core is verified stable (Module 3's milestone CL-M5). S4 is independent of the other four &mdash; it doesn't block, and isn't blocked by, S1/S2/S3/S5 &mdash; so it can be scheduled anywhere in GP2 on its own.</p>
+</section>
+
+<section id="phase-options">
+  <h2>Where to draw the GP1/GP2 line</h2>
+  <p class="section-intro">Each module now has its own build order and its own milestones, independent of any GP1/GP2 split. These are three defensible ways to decide, per module, which task to stop at for the GP1 deadline &mdash; pick one, don't average them.</p>
+
+  <div class="options-grid">
+    <div class="option-card">
+      <div class="option-head"><h3>Option A &middot; Minimum defensible slice</h3></div>
+      <ul class="option-cutoffs">
+        <li><span class="dot" style="background:var(--node)"></span><span class="mod-name">Field Node</span><span class="cutoff mono">through N9</span></li>
+        <li><span class="dot" style="background:var(--gateway)"></span><span class="mod-name">Gateway</span><span class="cutoff mono">through G8</span></li>
+        <li><span class="dot" style="background:var(--cloud)"></span><span class="mod-name">Cloud</span><span class="cutoff mono">through CL8</span></li>
+        <li><span class="dot" style="background:var(--app)"></span><span class="mod-name">Application</span><span class="cutoff mono">through AP5</span></li>
+      </ul>
+      <p class="rationale">Stops exactly at each module's "proven once, end-to-end" milestone. Lowest hardware risk &mdash; doesn't require the full physical fleet to exist yet. Best if procurement or hardware assembly is running behind.</p>
+    </div>
+
+    <div class="option-card recommended">
+      <div class="option-head"><h3>Option B &middot; Balanced</h3><span class="option-badge">Recommended</span></div>
+      <ul class="option-cutoffs">
+        <li><span class="dot" style="background:var(--node)"></span><span class="mod-name">Field Node</span><span class="cutoff mono">through N10</span></li>
+        <li><span class="dot" style="background:var(--gateway)"></span><span class="mod-name">Gateway</span><span class="cutoff mono">through G9</span></li>
+        <li><span class="dot" style="background:var(--cloud)"></span><span class="mod-name">Cloud</span><span class="cutoff mono">through CL8</span></li>
+        <li><span class="dot" style="background:var(--app)"></span><span class="mod-name">Application</span><span class="cutoff mono">through AP6</span></li>
+      </ul>
+      <p class="rationale">Pulls forward the parts of GP2 that are low-risk and high demo value &mdash; the full physical fleet, automatic fallback switching, trend charts &mdash; while leaving the genuinely hard work (the FAO-56 rewrite, fair allocation, security hardening) for GP2, where it belongs.</p>
+    </div>
+
+    <div class="option-card">
+      <div class="option-head"><h3>Option C &middot; Front-loaded</h3></div>
+      <ul class="option-cutoffs">
+        <li><span class="dot" style="background:var(--node)"></span><span class="mod-name">Field Node</span><span class="cutoff mono">through N12</span></li>
+        <li><span class="dot" style="background:var(--gateway)"></span><span class="mod-name">Gateway</span><span class="cutoff mono">through G11</span></li>
+        <li><span class="dot" style="background:var(--cloud)"></span><span class="mod-name">Cloud</span><span class="cutoff mono">through CL11</span></li>
+        <li><span class="dot" style="background:var(--app)"></span><span class="mod-name">Application</span><span class="cutoff mono">through AP7</span></li>
+      </ul>
+      <p class="rationale">Effectively finishes all ten Core features in GP1, leaving GP2 purely for the four Secondary features and final evaluation/defense. High payoff if the team is ahead of schedule, but front-loads real risk: the water-balance model and fair-allocation algorithm are two of the hardest, least-proven pieces of work, now due at the GP1 deadline instead of GP2's.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <p><strong>On pairing:</strong> each module is sized for one person as a baseline, but any module can take two &mdash; pair up on Modules 1 &amp; 2 around each module's "real traffic/vertical slice" milestone if hardware debugging is the bottleneck, then split back once it's proven.</p>
+  <p>Secondary features are never a fifth module &mdash; each one extends the Core feature it's built on top of, inside the module that already owns that feature, and only after that module's Core work is stable.</p>
+  <p class="mono">Source: NileGuard_Feature_List.tex (10 Core + 5 Secondary, approved). Not re-opening NileGuard_Scope_Analysis.tex's cut proposals &mdash; this plan works from the feature list as the sole source of truth.</p>
+</footer>
+
+</div>
+</body>
+</html>
