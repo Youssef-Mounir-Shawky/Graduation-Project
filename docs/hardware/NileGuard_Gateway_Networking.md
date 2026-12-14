@@ -44,7 +44,7 @@ Reference for the WPA-PSK fix: https://github.com/ShengKai234/google-calendar-ap
 - [ ] Cloud link: no `cloud_config.json` was on the Pi; needs backend address and gateway key.
 - [ ] LoRa valve commands are not authenticated.
 - [ ] LoRa range test in the field.
-- [ ] Update Stage 9e of the bring-up guide (still describes the old hotspot).
+- [x] Update Stage 9e of the bring-up guide.
 
 ## 5. Known limit and possible upgrade
 

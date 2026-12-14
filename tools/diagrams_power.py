@@ -375,3 +375,54 @@ def draw_batt_divider(path):
             "connecting D35.", fontsize=7.8, color="#333")
     fig.savefig(path, dpi=170, bbox_inches="tight")
     plt.close(fig)
+
+
+def draw_batt_breadboard(path):
+    """Stage 10.11: what to plug where. Each grey bar is one breadboard row (all its holes are joined)."""
+    from matplotlib.patches import FancyBboxPatch
+    fig, ax = plt.subplots(figsize=(10.5, 6.2))
+    ax.set_xlim(0, 13); ax.set_ylim(0, 7.6); ax.axis("off"); ax.set_aspect("equal")
+    ax.text(0.1, 7.5, "Stage 10.11 - on the breadboard (each grey bar = one row, its holes are joined)",
+            fontsize=11.5, weight="bold", va="top")
+
+    def row(y, name):
+        ax.add_patch(FancyBboxPatch((3.6, y - 0.22), 5.4, 0.44, boxstyle="round,pad=0.02", fc="#e9e9e9", ec="#999"))
+        for i in range(10):
+            ax.plot(3.95 + i * 0.52, y, "o", ms=3.4, color="#888", zorder=2)
+        ax.text(9.2, y, name, fontsize=8.6, va="center", weight="bold")
+
+    def hx(i):
+        return 3.95 + i * 0.52
+
+    def part(i, y1, y2, label, color, body):
+        x = hx(i)
+        ax.plot([x, x], [y1, y2], color="#555", lw=1.6, zorder=3)
+        mid = (y1 + y2) / 2
+        ax.add_patch(FancyBboxPatch((x - 0.17, mid - 0.4), 0.34, 0.8, boxstyle="round,pad=0.03",
+                                    fc=body, ec="#444", zorder=4))
+        for yy in (y1, y2):
+            ax.plot(x, yy, "o", ms=6, color="#222", zorder=5)
+        ax.text(x + 0.28, mid, label, fontsize=8, va="center", color=color, weight="bold", zorder=5)
+
+    def jumper(x0, y0, x1, y1, color):
+        ax.plot([x0, x1], [y0, y1], color=color, lw=2.6, zorder=3, solid_capstyle="round")
+        ax.plot(x1, y1, "o", ms=6, color=color, zorder=5)
+
+    row(5.8, "row X"); row(3.6, "row M (middle)"); row(1.4, "GND row (buck side)")
+    part(1, 5.8, 3.6, "100k\nbrown black yellow", "#222", "#e8d3a8")
+    part(2, 3.6, 1.4, "47k\nyellow violet orange", "#222", "#e8d3a8")
+    part(7, 3.6, 1.4, "0.1 uF\nceramic '104'", "#8a4b00", "#f0a63c")
+
+    def box(x, y, w, h, text, fc):
+        ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.05", fc=fc, ec="#444"))
+        ax.text(x + w / 2, y + h / 2, text, ha="center", va="center", fontsize=8.4)
+
+    box(0.2, 5.35, 2.3, 0.9, "pack +\n(buck IN+)", "#fff3c4")
+    jumper(2.55, 5.8, hx(0), 5.8, "#c0392b")
+    box(10.7, 4.25, 2.0, 0.9, "ESP32\npin D35", "#d9e2ec")
+    jumper(10.65, 4.7, hx(9), 3.6, "#d4a300")
+    ax.text(0.2, 0.55, "1. Fit both resistors and the capacitor with the battery OFF.  2. Battery on: row M to GND must be "
+            "under 3 V.\n3. Battery off, then add the yellow wire to D35. The resistors and '104' have no + or - side.",
+            fontsize=8, va="center", color="#333")
+    fig.savefig(path, dpi=170, bbox_inches="tight")
+    plt.close(fig)

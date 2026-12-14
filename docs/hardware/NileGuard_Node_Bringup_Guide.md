@@ -376,8 +376,8 @@ In the real system nobody connects to the Pi. The gateway sends readings **out**
 
 1. At power-up the Pi waits **90 s** for any Wi-Fi it already knows.
 2. None found: it scans the nearby networks, then makes its own Wi-Fi **NileGuard-Setup-XXXX** (XXXX = end of its MAC address), password **nileguard** - print both on the gateway's label.
-3. Join it with a phone or laptop: the 'sign in to network' popup opens the setup page by itself, like hotel Wi-Fi. (How: every web address points at the Pi, the OS's own connectivity check gets redirected to the setup page, and the network also announces the page directly - DHCP option 114.)
-4. Pick the farm's network, type its password, press **Connect the gateway**. The setup network disappears and the Pi joins the farm Wi-Fi and remembers it for good.
+3. Join it with a phone or laptop: the 'sign in to network' popup opens the setup page by itself, like hotel Wi-Fi (or open http://4.3.2.1). (How: every web address points at the Pi, and the OS's own connectivity check gets redirected to the setup page. The network is run by wpa_supplicant + dnsmasq offering WPA-PSK only, because an Android phone could not join NetworkManager's own hotspot.)
+4. Pick the farm's network, type its password, press **Connect the gateway**. The setup network disappears (the phone's popup may close), and the Pi joins the farm Wi-Fi and remembers it for good.
 5. Wrong password: the setup network comes back within about a minute with the reason on the page.
 6. Nobody uses it for 10 min: it switches off, retries the known networks for 90 s, and repeats. So the gateway can never lock itself out - if the usual Wi-Fi was only switched off, it reconnects as soon as it is back.
 7. Wi-Fi lost for more than 3 min while running: setup mode comes back until it is fixed.
@@ -560,9 +560,11 @@ Always awake, packet every 10 s, relay on 10% of the time: about 83 mA at 5 V, i
 | Current it wastes | 8.4 V / 147k = **57 uA** | ~1.4 mAh a day: 0.05% of a 2500 mAh pack, negligible |
 | Pin | **D35** (GPIO35) | input-only, ADC1 (works with Wi-Fi/radio), not a boot pin: no caveats |
 | Only have 10k? | **two 10k in series** on top, one 10k below | ratio 1/3: 8.4 V -> 2.80 V; wastes 280 uA (still fine). Set BATT_R_TOP = 20000, BATT_R_BOTTOM = 10000 |
-| Optional | 0.1 uF from D35 to GND | steadier readings (the firmware also averages 16 samples) |
+| Capacitor (owned) | **0.1 uF ceramic, marked 104**, D35 to GND | steadier readings (the firmware also averages 16 samples). Do **not** use the big electrolytics here (470 / 100 uF): they belong on the power rows |
 
 _[diagram: batt_divider - see PDF]_
+
+_[diagram: batt_breadboard - see PDF]_
 
 1. **Battery disconnected.**
 2. Pick an **empty row X**. Put one leg of the **100k** in row X, the other leg in another empty row M (the middle point).
@@ -572,6 +574,16 @@ _[diagram: batt_divider - see PDF]_
 6. Disconnect the battery, jumper row M -> **D35**.
 7. In NileGuard_Battery_PiTest set `BATT_DIVIDER_FITTED = true` (and the resistor values if different). Flash.
 8. Check: the Pi's page Battery tile vs. your multimeter on the pack. Within about 3% is good (resistor tolerance and the ADC). If it is consistently off by the same %, scale BATT_R_BOTTOM slightly to match.
+
+**How much is left** (approximate, read with a light load; a voltage gauge is rough):
+
+| Pack voltage | Remaining |
+|---|---|
+| 8.4 V | 100 % |
+| 7.9 V | about 75 % |
+| 7.6 V | about 50 % |
+| 7.4 V | about 25 % |
+| 7.0 V or less | nearly empty - charge |
 
 > **WARNING:** Never connect pack + directly to D35 or to any row used by anything else: 8.4 V on a pin destroys the ESP32. Raw pack voltage enters the breadboard only through the 100k.
 

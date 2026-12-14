@@ -426,10 +426,11 @@ steps(
     "None found: it scans the nearby networks, then makes its own Wi-Fi <b>NileGuard-Setup-XXXX</b> "
     "(XXXX = end of its MAC address), password <b>nileguard</b> - print both on the gateway's label.",
     "Join it with a phone or laptop: the 'sign in to network' popup opens the setup page by itself, like hotel "
-    "Wi-Fi. (How: every web address points at the Pi, the OS's own connectivity check gets redirected to the setup "
-    "page, and the network also announces the page directly - DHCP option 114.)",
-    "Pick the farm's network, type its password, press <b>Connect the gateway</b>. The setup network disappears and "
-    "the Pi joins the farm Wi-Fi and remembers it for good.",
+    "Wi-Fi (or open http://4.3.2.1). (How: every web address points at the Pi, and the OS's own connectivity check "
+    "gets redirected to the setup page. The network is run by wpa_supplicant + dnsmasq offering WPA-PSK only, because "
+    "an Android phone could not join NetworkManager's own hotspot.)",
+    "Pick the farm's network, type its password, press <b>Connect the gateway</b>. The setup network disappears "
+    "(the phone's popup may close), and the Pi joins the farm Wi-Fi and remembers it for good.",
     "Wrong password: the setup network comes back within about a minute with the reason on the page.",
     "Nobody uses it for 10 min: it switches off, retries the known networks for 90 s, and repeats. So the gateway can "
     "never lock itself out - if the usual Wi-Fi was only switched off, it reconnects as soon as it is back.",
@@ -437,7 +438,7 @@ steps(
 )
 note("The LoRa side keeps running the whole time: readings are kept, and the local rule (G8) keeps irrigating "
      "without internet. Install on the Pi: " + f"{M}bash ~/nileguard/install_wifi_setup.sh{E}" + ". Log: "
-     f"{M}sudo journalctl -u nileguard-wifi-setup -f{E}. Technician only: the page itself is at http://10.42.0.1. Test the page on any PC without touching its network: "
+     f"{M}sudo journalctl -u nileguard-wifi-setup -f{E}. Technician only: the page itself is at http://4.3.2.1. Test the page on any PC without touching its network: "
      f"{M}python wifi_setup.py --dry-run --port 8081{E}. A USB 4G dongle (HiLink type) would remove the need for "
      "farm Wi-Fi entirely; not bought yet.")
 pb()
@@ -679,8 +680,10 @@ table(["Choice", "Value", "Why"],
       ["Pin", "<b>D35</b> (GPIO35)", "input-only, ADC1 (works with Wi-Fi/radio), not a boot pin: no caveats"],
       ["Only have 10k?", "<b>two 10k in series</b> on top, one 10k below", "ratio 1/3: 8.4 V -> 2.80 V; wastes 280 uA "
        "(still fine). Set BATT_R_TOP = 20000, BATT_R_BOTTOM = 10000"],
-      ["Optional", "0.1 uF from D35 to GND", "steadier readings (the firmware also averages 16 samples)"])
+      ["Capacitor (owned)", "<b>0.1 uF ceramic, marked 104</b>, D35 to GND", "steadier readings (the firmware also averages 16 "
+       "samples). Do <b>not</b> use the big electrolytics here (470 / 100 uF): they belong on the power rows"])
 img("batt_divider", 16.0)
+img("batt_breadboard", 16.0)
 steps(
     "<b>Battery disconnected.</b>",
     "Pick an <b>empty row X</b>. Put one leg of the <b>100k</b> in row X, the other leg in another empty row M (the middle point).",
@@ -695,6 +698,10 @@ steps(
     "Check: the Pi's page Battery tile vs. your multimeter on the pack. Within about 3% is good (resistor tolerance "
     "and the ADC). If it is consistently off by the same %, scale BATT_R_BOTTOM slightly to match.",
 )
+p("<b>How much is left</b> (approximate, read with a light load; a voltage gauge is rough):")
+table(["Pack voltage", "Remaining"],
+      ["8.4 V", "100 %"], ["7.9 V", "about 75 %"], ["7.6 V", "about 50 %"], ["7.4 V", "about 25 %"],
+      ["7.0 V or less", "nearly empty - charge"])
 warn("Never connect pack + directly to D35 or to any row used by anything else: 8.4 V on a pin destroys the ESP32. "
      "Raw pack voltage enters the breadboard only through the 100k.")
 note("Later: the 3S valve pack can be watched the same way (pack + -> 100k -> D32 -> 27k -> GND: 12.6 V -> 2.68 V), "
@@ -940,6 +947,7 @@ if __name__ == "__main__":
     diagrams_power.draw_power_breadboard(os.path.join(tmp, "power_bb.png"))
     diagrams_power.draw_valve(os.path.join(tmp, "valve.png"))
     diagrams_power.draw_batt_divider(os.path.join(tmp, "batt_divider.png"))
+    diagrams_power.draw_batt_breadboard(os.path.join(tmp, "batt_breadboard.png"))
     build_pdf(tmp)
     build_md()
     print("wrote", PDF)
